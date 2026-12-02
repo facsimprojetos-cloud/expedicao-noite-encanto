@@ -11,9 +11,16 @@ export const ctx = { email: '', nome: '', perfil: '', exp: null };
 
 // ---------- Menu / rotas ----------
 const ROTAS = [
-  { hash: '#/painel', nome: 'Painel', ico: '📦', modulo: 'exp_painel', gerente: true },
+  { grupo: 'Produtividade' },
+  { hash: '#/painel', nome: 'Painel', ico: '📊', modulo: 'exp_painel', gerente: true },
   { hash: '#/dia', nome: 'Cronograma do dia', nomeOperador: 'Meu dia', ico: '✅', modulo: 'exp_dia' },
   { hash: '#/historico', nome: 'Histórico', ico: '📚', modulo: 'exp_historico', gerente: true },
+  { grupo: 'Armazém' },
+  { hash: '#/armazem', nome: 'Armazém', ico: '📦', modulo: 'exp_armazem', preset: 'armazem' },
+  { hash: '#/logistica', nome: 'Logística', ico: '🚚', modulo: 'exp_armazem', preset: 'logistica' },
+  { hash: '#/pedidos', nome: 'Pedidos a separar', ico: '📋', modulo: 'exp_pedidos' },
+  { hash: '#/movimentos', nome: 'Movimentos', ico: '🔁', modulo: 'exp_movimentos' },
+  { grupo: 'Gerência', gerente: true },
   { hash: '#/cronograma', nome: 'Montar cronograma', ico: '🗓️', modulo: 'exp_cronograma', gerente: true },
   { hash: '#/cadastros', nome: 'Cadastros e acessos', ico: '⚙️', modulo: 'exp_cadastros', gerente: true },
 ];
@@ -28,16 +35,15 @@ async function carregarModulo(nome) {
 
 function montarLayout() {
   const operador = ctx.exp.perfil === 'operador';
-  const itens = visiveis().map(r =>
+  const itens = visiveis().map(r => r.grupo ? `<div class="grupo">${h(r.grupo)}</div>` :
     `<a href="${r.hash}" data-hash="${r.hash}" title="${h(nomeRota(r))}"><span class="ico">${r.ico}</span><span class="txt">${h(nomeRota(r))}</span></a>`).join('');
   document.getElementById('app').innerHTML = `
-    <div class="topo-mobile">${operador ? '' : '<button id="abre-menu" aria-label="Abrir menu">☰</button>'}<span class="t">${h(EMPRESA)}</span>
-      ${operador ? '<button id="sair-m" class="btn peq" style="margin-left:auto;font-size:.8rem">Sair</button>' : ''}</div>
+    <div class="topo-mobile"><button id="abre-menu" aria-label="Abrir menu">☰</button><span class="t">${h(EMPRESA)}</span></div>
     <div class="layout">
       <aside class="lateral" id="lateral">
         <div class="marca"><div class="marca-txt">${h(EMPRESA)}<small>${h(SUBTITULO)}</small></div>
           <button class="recolher" id="recolher" title="Recolher menu" aria-label="Recolher menu">«</button></div>
-        <nav class="menu"><div class="grupo">${h(ctx.exp.setor_nome)}</div>${itens}</nav>
+        <nav class="menu">${itens}</nav>
         <div class="usuario-box">
           <div class="nome">${h(ctx.nome || ctx.email)}</div>
           <div class="muted peq">${operador ? 'operador' : 'gerência'}</div>
@@ -48,7 +54,6 @@ function montarLayout() {
     </div>`;
   const sair = async () => { await db.auth.signOut(); location.hash = ''; location.reload(); };
   document.getElementById('sair').onclick = sair;
-  const sm = document.getElementById('sair-m'); if (sm) sm.onclick = sair;
   const lateral = document.getElementById('lateral');
   const layout = document.querySelector('.layout'), btRec = document.getElementById('recolher');
   const aplicar = (rec) => {
@@ -78,7 +83,7 @@ function montarLayout() {
 let navSeq = 0;
 async function navegar() {
   const hash = (location.hash || '').split('?')[0];
-  const lista = visiveis();
+  const lista = visiveis().filter(r => r.hash);
   const rota = lista.find(r => r.hash === hash) || lista[0];
   document.querySelectorAll('.menu a[href]').forEach(a => a.classList.toggle('ativo', a.dataset.hash === rota.hash));
   const el = document.getElementById('conteudo');
@@ -87,7 +92,7 @@ async function navegar() {
   try {
     const mod = await carregarModulo(rota.modulo);
     if (seq !== navSeq) return;
-    await mod.render(el, null, () => seq === navSeq);
+    await mod.render(el, rota.preset || null, () => seq === navSeq);
   } catch (e) {
     console.error(e);
     if (seq === navSeq) el.innerHTML = `<div class="card erro-box">Erro ao abrir a tela: ${h(e.message || e)}</div>`;
@@ -184,7 +189,6 @@ async function iniciar() {
   }
   if (!exp) { iniciado = false; return telaSemAcesso(session.user.email); }
   Object.assign(ctx, { email: exp.email, nome: exp.nome, perfil: exp.perfil, exp });
-  document.body.classList.toggle('so-operador', exp.perfil === 'operador');
   montarLayout();
   window.addEventListener('hashchange', navegar);
   navegar();

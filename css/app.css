@@ -319,3 +319,25 @@ body.so-operador .exp-opbar{top:48px}
 .exp-opcao:has(input:checked){border-color:var(--acento);background:var(--acento-2)}
 .exp-opcao input{margin-top:4px;width:18px;height:18px}
 .exp-hist tbody tr{cursor:pointer}
+/* Armazém */
+.exp-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.exp-boxchip{border:1px solid var(--linha);background:#fff;border-radius:9px;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:48px}
+.exp-boxchip b{font-size:1rem}.exp-boxchip small{font-size:.7rem;color:var(--sub)}
+.exp-boxchip.cheio{border-color:var(--pri);background:var(--acento-2)}
+.exp-boxchip.sel{outline:3px solid var(--acento);outline-offset:1px}
+.exp-grupo{margin-top:16px}.exp-grupo h2{font-size:1.05rem;margin:0 0 8px}
+.exp-saldos{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.exp-saldo{background:#fff;border:1px solid var(--linha);border-radius:var(--raio);padding:12px;display:grid;gap:4px;box-shadow:var(--sombra)}
+.exp-saldo-cab{display:flex;justify-content:space-between;align-items:center}
+.exp-box{font-weight:900;font-size:1.1rem;background:var(--pri);color:#fff;border-radius:7px;padding:1px 9px}
+.exp-saldo-num b{font-size:1.5rem}
+.exp-saldo .acoes{margin-top:4px}
+.exp-mov .exp-movlinha{display:flex;flex-wrap:wrap;gap:10px}.exp-mov .exp-movlinha .campo{flex:1 1 180px}
+.exp-grade{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end}
+.exp-grade input{text-align:center;font-size:1.1rem;font-weight:800}
+.exp-total{background:var(--acento-2);border-radius:9px;padding:6px;text-align:center}.exp-total b{display:block;font-size:1.4rem}
+.exp-movtipo{margin:0}
+.exp-auto{display:flex;align-items:baseline;gap:6px;background:var(--acento-2);border-radius:9px;padding:8px 12px;font-size:.9rem}
+.exp-auto b{font-size:1.2rem}.exp-auto small{color:var(--sub)}
+.exp-ped td{vertical-align:top}
+@media (max-width:640px){.exp-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}

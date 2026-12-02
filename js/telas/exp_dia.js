@@ -122,13 +122,15 @@ export async function render(el, _preset, ativa) {
 
   function tarefa(it, a, l, editar) {
     const dis = editar ? '' : 'disabled';
-    const ctl = a.tipo === 'qtd'
+    const ctl = a.tipo === 'qtd' && a.fonte
+      ? `<div class="exp-auto" title="Soma das entradas lançadas no Armazém neste horário"><b>${num(l.quantidade || 0)}</b> ${h(a.unidade)}<small>automático</small></div>`
+      : a.tipo === 'qtd'
       ? `<div class="exp-qtd"><button data-q="-1" data-it="${it.id}" aria-label="Menos" ${dis}>−</button>
            <input inputmode="numeric" data-qi="${it.id}" value="${l.quantidade || 0}" aria-label="Quantidade de ${h(a.unidade)}" ${dis}>
            <i>${h(a.unidade)}</i><button data-q="${a.tempo_padrao_seg < 60 ? 10 : 1}" data-it="${it.id}" aria-label="Mais" ${dis}>+</button></div>`
       : `<label class="exp-rt">tempo real<input inputmode="numeric" data-ri="${it.id}" value="${l.tempo_real_min ?? ''}" placeholder="min" aria-label="Tempo real em minutos" ${dis}></label>`;
     return `<div class="exp-tarefa ${l.status || ''}">
-      <div><div class="forte">${h(a.nome)}</div><div class="muted peq">${h(padrao(a))}${a.fonte ? ' · quantidade vem do ' + h(a.fonte) : ''}</div></div>
+      <div><div class="forte">${h(a.nome)}</div><div class="muted peq">${h(padrao(a))}${a.fonte ? ' · quantidade vem das ' + h(a.fonte) : ''}</div></div>
       <div class="exp-ctl">${ctl}
         <button class="btn exp-st ${l.status === 'ok' ? 'ok' : ''}" data-s="ok" data-it="${it.id}" ${dis}>Realizada</button>
         <button class="btn exp-st ${l.status === 'pend' ? 'pend' : ''}" data-s="pend" data-it="${it.id}" ${dis}>Pendente</button></div></div>`;

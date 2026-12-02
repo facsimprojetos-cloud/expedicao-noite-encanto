@@ -21,6 +21,21 @@ O operador entra direto no "Meu dia", sem menu.
 
 **% produtivo** = tempo padrão produzido (quantidade × tempo padrão, ou o tempo da tarefa fixa realizada) ÷ (minutos dos horários trabalhados − pausas).
 
+## Armazém (substitui o AppSheet "EXPEDIÇÃO NOITE ENCANTO")
+| Menu | O que faz |
+|---|---|
+| Armazém | Saldo de cada box (entradas − saídas, por P/M/G/GG), boxes vazios e ocupados; botões de entrada e saída já preenchidos |
+| Logística | O mesmo saldo agrupado pelo destino do cliente — base para montar o envio |
+| Pedidos a separar | Pedidos da planilha principal (`noite_encanto.lancamentos`) ainda não liberados (liberado = COMPLETO + embalado + entregue) |
+| Movimentos | Todas as entradas e saídas, com busca e CSV |
+
+- Tabelas: `exp_movimentos` (histórico importado da aba Lançamento, `origem = planilha`), `exp_espacos`, `exp_clientes`.
+- Enquanto `exp_setores.movimentos_origem = 'planilha'`, os lançamentos continuam no AppSheet e o script
+  `ferramentas/apps-script-sincronizar.gs` (instalado na planilha, Extensões > Apps Script) espelha a cada 5 min
+  e faz a carga completa todo dia às 3h. O token fica em `noite_encanto.exp_import_tokens` — nunca no repositório.
+- Em Cadastros a gerência troca para `app`: o lançamento passa a ser feito aqui e o script é ignorado.
+- O "Buscar, contar e lançar mercadoria" do Meu dia é automático: soma das ENTRADAS do operador em cada horário.
+
 ## Dados
 - Tabelas `noite_encanto.exp_*`: setores, operadores, atividades, horarios, horario_itens, item_operadores, lancamentos, pausas, acessos. Tudo separado por `setor_id`.
 - O lançamento guarda hora, janela e tempo padrão da época, para o histórico não mudar quando o cronograma mudar.
