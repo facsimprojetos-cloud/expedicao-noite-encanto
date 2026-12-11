@@ -341,3 +341,8 @@ body.so-operador .exp-opbar{top:48px}
 .exp-auto b{font-size:1.2rem}.exp-auto small{color:var(--sub)}
 .exp-ped td{vertical-align:top}
 @media (max-width:640px){.exp-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.exp-atualiza{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.exp-log{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.exp-log li{border-left:3px solid var(--linha);padding:4px 10px}
+.exp-log s{color:var(--sub)}
+.lnk{border:0;background:none;padding:0;color:var(--pri);text-decoration:underline;cursor:pointer;font:inherit}

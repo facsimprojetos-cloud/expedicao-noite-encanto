@@ -3,7 +3,7 @@
 import { db, ctx } from '../app.js';
 import { h, num, rpc, msgErro, data as fData } from '../util.js';
 import { carregando, caixaErro } from '../exp.js';
-import { abrirMovimento, avisoOrigem, grade } from '../armazem.js';
+import { abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
 
 export async function render(el, modo, ativa) {
   const logistica = modo === 'logistica';
@@ -42,8 +42,9 @@ export async function render(el, modo, ativa) {
       <div class="muted peq">${grade(s) || ''}</div>
       <div class="muted peq">Pedido ${s.pedido ? num(s.pedido) : '—'}${s.previsao ? ' · previsão ' + h(fData(s.previsao)) : ''}${s.entrega ? ' · <b>entregue ' + h(fData(s.entrega)) + '</b>' : ''}${falta > 0 ? ` · <span class="txt-erro">falta ${num(falta)}</span>` : ''}</div>
       ${s.observacao ? `<div class="peq">📝 ${h(s.observacao)}</div>` : ''}
-      ${app ? `<div class="acoes"><button class="btn peq" data-acao="ENTRADA" data-k="${h(chave(s))}">⬇️ Entrada</button>
-        <button class="btn peq" data-acao="SAÍDA" data-k="${h(chave(s))}">⬆️ Saída</button></div>` : ''}
+      <div class="acoes">${app ? `<button class="btn peq" data-acao="ENTRADA" data-k="${h(chave(s))}">⬇️ Entrada</button>
+        <button class="btn peq" data-acao="SAÍDA" data-k="${h(chave(s))}">⬆️ Saída</button>` : ''}
+        ${s.pedido ? `<button class="btn peq" data-hist="${s.pedido}">📜 Histórico</button>` : ''}</div>
     </div>`;
   }
   const chave = (s) => [s.espaco, s.cliente, s.modelo, s.pedido].join('¦');
@@ -84,6 +85,7 @@ export async function render(el, modo, ativa) {
   el.querySelector('#arm').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !dados) return;
     if (b.dataset.box !== undefined) { boxSel = boxSel === b.dataset.box ? '' : b.dataset.box; desenhar(); return; }
+    if (b.dataset.hist) { abrirHistorico(+b.dataset.hist); return; }
     if (b.dataset.novo) abrirMovimento({ movimento: b.dataset.novo, espaco: boxSel || '' }, contexto(), carregar);
     if (b.dataset.acao) {
       const s = dados.saldos.find(x => chave(x) === b.dataset.k); if (!s) return;

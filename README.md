@@ -36,6 +36,14 @@ O operador entra direto no "Meu dia", sem menu.
 - Em Cadastros a gerência troca para `app`: o lançamento passa a ser feito aqui e o script é ignorado.
 - O "Buscar, contar e lançar mercadoria" do Meu dia é automático: soma das ENTRADAS do operador em cada horário.
 
+### Registro e pedidos
+- Toda entrada/saída criada, alterada ou apagada fica em `noite_encanto.exp_movimentos_log` (quem registrou, quando, antes/depois),
+  por gatilho na tabela; o "📜 Histórico" do pedido mostra isso. O responsável pela movimentação é obrigatório.
+- Ao bater a quantidade do pedido numa entrada, o app pergunta se quer marcar como COMPLETO.
+- Botão "Atualizar pedidos agora" (Pedidos a separar) chama a função `exp-atualizar-pedidos` do Supabase, que aciona o
+  app da web do script da planilha principal ("Controle Noite Encanto Final", função doPost). Segredos da função:
+  `NE_WEBAPP_URL` (URL /exec) e `NE_WEBAPP_TOKEN` (igual à propriedade WEBAPP_TOKEN do script).
+
 ## Dados
 - Tabelas `noite_encanto.exp_*`: setores, operadores, atividades, horarios, horario_itens, item_operadores, lancamentos, pausas, acessos. Tudo separado por `setor_id`.
 - O lançamento guarda hora, janela e tempo padrão da época, para o histórico não mudar quando o cronograma mudar.

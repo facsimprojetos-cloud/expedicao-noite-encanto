@@ -1,6 +1,6 @@
 // Armazém da Expedição — formulário de ENTRADA / SAÍDA de mercadoria (o que antes era o "Lançamento" do AppSheet).
 import { db, ctx } from './app.js';
-import { h, num, toast, rpc, msgErro, modal, data as fData } from './util.js';
+import { h, num, toast, rpc, msgErro, modal, data as fData, dataHora } from './util.js';
 
 export const TAMANHOS = [['p', 'P'], ['m', 'M (48)'], ['g', 'G (50)'], ['gg', 'GG (52)']];
 export const SITUACOES = ['EM SEPARAÇÃO', 'COMPLETO'];
@@ -45,7 +45,7 @@ export function abrirMovimento(base, contexto, aoSalvar) {
       </div>
       <div class="exp-movlinha">
         <label class="campo">Observação<input name="observacao" value="${h(d.observacao || '')}" maxlength="200"></label>
-        ${ger ? `<label class="campo" style="max-width:200px">Responsável<select name="operador_id"><option value="">—</option>
+        ${ger ? `<label class="campo" style="max-width:240px">Responsável pela movimentação *<select name="operador_id" required><option value="">— escolha —</option>
           ${ops.map(o => `<option value="${o.id}" ${o.id === d.operador_id ? 'selected' : ''}>${h(o.nome)}</option>`).join('')}</select></label>` : ''}
       </div>
       <input type="hidden" name="previsao" value="${h(d.previsao || '')}">
@@ -92,14 +92,18 @@ export function abrirMovimento(base, contexto, aoSalvar) {
     e.preventDefault();
     if (!total()) return toast('Informe a quantidade de pelo menos um tamanho.', 'erro');
     if (!f.espaco.value) return toast('Escolha o box.', 'erro');
+    if (f.operador_id && !f.operador_id.value) return toast('Escolha o responsável pela movimentação.', 'erro');
     const bt = f.querySelector('#mov-salvar'); bt.disabled = true;
     const dados = Object.fromEntries(new FormData(f));
     dados.movimento = mov;
     dados.pedido = String(dados.pedido || '').replace(/\D/g, '');
     try {
-      await rpc(db, 'noite_encanto_exp_movimento_salvar', { p_id: d.id || null, p_dados: dados });
+      const r = await rpc(db, 'noite_encanto_exp_movimento_salvar', { p_id: d.id || null, p_dados: dados });
       fechar(); toast(mov === 'SAÍDA' ? 'Saída lançada.' : 'Entrada lançada.', 'ok');
-      aoSalvar && aoSalvar();
+      // bateu a quantidade do pedido? pergunta se quer marcar como COMPLETO
+      if (r && r.movimento === 'ENTRADA' && r.pedido && r.qtd_pedido && r.entradas >= r.qtd_pedido && r.situacao !== 'COMPLETO') {
+        perguntarCompleto(r, aoSalvar);
+      } else { aoSalvar && aoSalvar(); }
     } catch (err) { toast(msgErro(err), 'erro'); bt.disabled = false; }
   };
 }
@@ -109,3 +113,60 @@ export const avisoOrigem = (a) => a.origem === 'planilha'
      ${a.atualizado ? '(última alteração recebida ' + new Date(a.atualizado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ')' : ''}.
      ${ctx.exp.perfil === 'gerente' ? 'Para passar a lançar por aqui, use <a href="#/cadastros">Cadastros e acessos</a>.' : ''}</div>`
   : '';
+
+function perguntarCompleto(r, aoSalvar) {
+  const fechar = modal({ titulo: `Pedido ${num(r.pedido)} completou`, corpo: `
+    <p>Já entraram <b>${num(r.entradas)}</b> de <b>${num(r.qtd_pedido)}</b> peças deste pedido.</p>
+    <p>Quer marcar o pedido como <b>COMPLETO</b>?</p>
+    <div class="acoes" style="justify-content:flex-end"><button class="btn" data-nao>Ainda não</button><button class="btn pri" data-sim>Marcar como COMPLETO</button></div>` });
+  const raiz = document.getElementById('modal-raiz');
+  const fim = () => { fechar(); aoSalvar && aoSalvar(); };
+  raiz.querySelector('[data-nao]').onclick = fim;
+  raiz.querySelector('[data-sim]').onclick = async (e) => {
+    e.target.disabled = true;
+    try { await rpc(db, 'noite_encanto_exp_movimento_situacao', { p_id: r.id, p_situacao: 'COMPLETO' }); toast(`Pedido ${num(r.pedido)} marcado como COMPLETO.`, 'ok'); }
+    catch (err) { toast(msgErro(err), 'erro'); }
+    fim();
+  };
+}
+
+// Histórico completo de um pedido: lançamentos e o registro de quem criou, alterou ou apagou cada um
+const CAMPOS = [['movimento', 'movimento'], ['espaco', 'box'], ['p', 'P'], ['m', 'M'], ['g', 'G'], ['gg', 'GG'], ['qtd', 'qtd'],
+  ['volume', 'volumes'], ['situacao', 'situação'], ['responsavel', 'responsável'], ['pedido', 'pedido'], ['cliente', 'cliente'],
+  ['modelo', 'modelo'], ['localizacao', 'destino'], ['observacao', 'observação']];
+const resumo = (x) => x ? `${x.movimento === 'SAÍDA' ? 'saída' : 'entrada'} · box ${h(x.espaco)} · ${num(x.qtd)} peças${grade(x) ? ' (' + grade(x) + ')' : ''}${x.situacao ? ' · ' + h(x.situacao) : ''}${x.responsavel ? ' · ' + h(x.responsavel) : ''}` : '';
+
+export async function abrirHistorico(pedido) {
+  modal({ titulo: `Histórico do pedido ${num(pedido)}`, largo: true, corpo: '<div class="vazio"><div class="spinner" style="margin:auto"></div></div>' });
+  const corpo = () => document.querySelector('#modal-raiz .modal-corpo');
+  let d;
+  try { d = await rpc(db, 'noite_encanto_exp_pedido_historico', { p_pedido: pedido }); }
+  catch (e) { if (corpo()) corpo().innerHTML = `<div class="erro-box">${h(msgErro(e))}</div>`; return; }
+  if (!corpo()) return;
+  const ent = d.movimentos.filter(m => m.movimento === 'ENTRADA').reduce((t, m) => t + m.qtd, 0);
+  const sai = d.movimentos.filter(m => m.movimento === 'SAÍDA').reduce((t, m) => t + m.qtd, 0);
+  const p = d.pedido || {};
+  corpo().innerHTML = `
+    <div class="exp-cards" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))">
+      <div class="card"><div class="muted peq">Pedido</div><b>${num(p.qtd)}</b> peças<div class="peq">${h(p.cliente || '')} · ${h(p.produto || '')}</div></div>
+      <div class="card"><div class="muted peq">Entrou</div><b>${num(ent)}</b></div>
+      <div class="card"><div class="muted peq">Saiu</div><b>${num(sai)}</b></div>
+      <div class="card"><div class="muted peq">No armazém</div><b>${num(ent - sai)}</b></div>
+    </div>
+    <p class="peq">Previsão ${h(fData(p.previsao))} · ${p.embalado ? 'embalado' : 'não embalado'} · ${p.entrega ? 'entregue em ' + h(fData(p.entrega)) : 'não entregue'}</p>
+    <h3>Lançamentos</h3>
+    <div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Mov.</th><th>Box</th><th>Grade</th><th class="n">Qtd</th><th class="n">Vol.</th><th>Situação</th><th>Responsável</th><th>Registrado por</th></tr></thead><tbody>
+      ${d.movimentos.map(m => `<tr><td class="peq">${h(dataHora(m.data_hora))}</td><td>${m.movimento === 'ENTRADA' ? 'entrada' : 'saída'}</td><td>${h(m.espaco)}</td>
+        <td class="peq">${grade(m)}</td><td class="n forte">${num(m.qtd)}</td><td class="n">${m.volume ?? ''}</td><td class="peq">${h(m.situacao || '')}</td>
+        <td class="peq">${h(m.responsavel || '')}</td><td class="peq">${m.origem === 'planilha' ? 'AppSheet' : h(m.criado_por || '')}</td></tr>`).join('')
+        || '<tr><td colspan="9" class="muted">Nenhum lançamento.</td></tr>'}</tbody></table></div>
+    <h3>Registro de alterações</h3>
+    ${d.registro.length ? `<ul class="exp-log">${d.registro.map(l => {
+      let det = '';
+      if (l.acao === 'alterado') det = CAMPOS.filter(([k]) => String(l.antes?.[k] ?? '') !== String(l.depois?.[k] ?? ''))
+        .map(([k, n]) => `${n}: <s>${h(l.antes?.[k] ?? '—')}</s> → <b>${h(l.depois?.[k] ?? '—')}</b>`).join(' · ');
+      else det = resumo(l.acao === 'apagado' ? l.antes : l.depois);
+      return `<li><span class="muted peq">${h(dataHora(l.em))}</span> <b>${h(l.nome || l.feito_por)}</b>
+        <span class="chip ${l.acao === 'apagado' ? 'erro' : l.acao === 'alterado' ? 'alerta' : 'info'}">${l.acao}</span><div class="peq">${det}</div></li>`; }).join('')}</ul>`
+      : '<p class="muted peq">Nenhuma alteração registrada. O registro vale para tudo o que for lançado, alterado ou apagado a partir de 11/12/2026.</p>'}`;
+}

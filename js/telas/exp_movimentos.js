@@ -3,7 +3,7 @@ import { db, ctx } from '../app.js';
 import { h, num, toast, rpc, msgErro, baixarCSV, dataHora } from '../util.js';
 import { somaDias } from '../matriz.js';
 import { hojeSP, carregando, caixaErro } from '../exp.js';
-import { abrirMovimento, avisoOrigem, grade } from '../armazem.js';
+import { abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
 
 export async function render(el, _preset, ativa) {
   const hoje = hojeSP(), ger = ctx.exp.perfil === 'gerente';
@@ -43,7 +43,7 @@ export async function render(el, _preset, ativa) {
         <td class="peq">${h(dataHora(m.data_hora))}</td>
         <td><span class="chip ${m.movimento === 'ENTRADA' ? 'info' : 'alerta'}">${m.movimento === 'ENTRADA' ? 'entrada' : 'saída'}</span></td>
         <td class="forte">${h(m.espaco)}</td><td>${h(m.cliente || '')}</td><td>${h(m.modelo || '')}</td>
-        <td class="n">${m.pedido ? num(m.pedido) : ''}</td><td class="peq">${grade(m)}</td><td class="n forte">${num(m.qtd)}</td>
+        <td class="n">${m.pedido ? `<button class="lnk" data-hist="${m.pedido}" title="Histórico do pedido">${num(m.pedido)}</button>` : ''}</td><td class="peq">${grade(m)}</td><td class="n forte">${num(m.qtd)}</td>
         <td class="n">${m.volume ?? ''}</td><td class="peq">${h(m.situacao || '')}</td><td class="peq">${h(m.responsavel || '')}</td>
         <td class="n">${podeMexer(m) ? `<button class="btn peq" data-ed="${h(m.id)}">Alterar</button>
           <button class="btn peq perigo" data-del="${h(m.id)}">${confirmar === m.id ? 'Confirmar' : 'Apagar'}</button>` : ''}</td></tr>`).join('')
@@ -66,6 +66,7 @@ export async function render(el, _preset, ativa) {
         { titulo: 'Situação', campo: 'situacao' }, { titulo: 'Observação', campo: 'observacao' }, { titulo: 'Responsável', campo: 'responsavel' }], lista);
       return;
     }
+    if (b.dataset.hist) { abrirHistorico(+b.dataset.hist); return; }
     if (b.dataset.ed) {
       const m = lista.find(x => x.id === b.dataset.ed);
       abrirMovimento({ ...m }, { espacos: arm.espacos.map(x => x.nome), operadores: cfg.operadores }, carregar);
