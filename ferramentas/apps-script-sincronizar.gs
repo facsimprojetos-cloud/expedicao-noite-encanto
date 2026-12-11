@@ -5,7 +5,10 @@
  *  - instalar(): roda uma vez. Envia tudo (boxes, clientes, histórico de lançamentos) e cria os gatilhos:
  *      * a cada 5 minutos: envia os lançamentos mais recentes (o "lançar mercadoria" do Meu dia sai daqui)
  *      * todo dia às 3h: envia tudo de novo e apaga do app o que foi apagado na planilha
- *  - Quando a gerência passar a lançar pelo app (Cadastros > Armazém), o Supabase passa a ignorar os envios.
+ *  - Modo "os dois" (Cadastros > Armazém): o que for lançado, alterado ou apagado no app é escrito
+ *    na aba Lançamento por exportarDoApp(), que roda junto com cada sincronização.
+ *  - doPost(): publicado como App da Web, atende o botão "Puxar do AppSheet agora" do app.
+ *  - Quando a gerência passar a lançar só pelo app, o Supabase passa a ignorar os envios.
  *    Aí é só rodar desinstalar().
  *
  * O TOKEN só serve para gravar o espelho desta planilha. Não compartilhe.
@@ -17,14 +20,18 @@ const TZ = 'America/Sao_Paulo';
 const LOTE = 1000;
 const RECENTES = 1500;
 
-function rpc_(tipo, linhas) {
-  const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/noite_encanto_exp_importar', {
+function chamar_(fn, corpo) {
+  const r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-    payload: JSON.stringify({ p_token: TOKEN, p_tipo: tipo, p_linhas: linhas }),
+    payload: JSON.stringify(corpo),
   });
-  if (r.getResponseCode() >= 300) throw new Error(tipo + ': ' + r.getResponseCode() + ' ' + r.getContentText());
+  if (r.getResponseCode() >= 300) throw new Error(fn + ': ' + r.getResponseCode() + ' ' + r.getContentText());
   return JSON.parse(r.getContentText());
+}
+
+function rpc_(tipo, linhas) {
+  return chamar_('noite_encanto_exp_importar', { p_token: TOKEN, p_tipo: tipo, p_linhas: linhas });
 }
 
 // Datas no horário de São Paulo; "7.323" (texto com ponto de milhar) vira 7323
@@ -57,14 +64,59 @@ function enviarEmLotes_(tipo, linhas) {
   return total;
 }
 
-function sincronizarRecentes() {
+// Escreve na aba Lançamento o que foi lançado/alterado/apagado no app (modo "os dois").
+function exportarDoApp() {
+  const fila = chamar_('noite_encanto_exp_exportar', { p_token: TOKEN });
+  if (!fila.length) return 0;
   const sh = SpreadsheetApp.getActive().getSheetByName('Lançamento');
-  const linhas = lancamentos_(sh.getLastRow() - RECENTES + 1);
-  const n = enviarEmLotes_('lancamentos', linhas);
-  console.log('Recentes: ' + linhas.length + ' lidos, ' + n + ' novos/alterados');
+  const ultima = sh.getLastRow();
+  const ids = ultima >= 2 ? sh.getRange(2, 1, ultima - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
+  const onde = {};
+  ids.forEach((id, i) => { if (id) onde[id] = i + 2; });
+  const apagar = [];
+  fila.forEach(f => {
+    const linha = onde[f.id];
+    if (f.acao === 'delete' || !f.linha) { if (linha) apagar.push(linha); return; }
+    const v = f.linha.map((x, i) => {
+      if (x === '' || x === null) return '';
+      if (i === 1) return Utilities.parseDate(x, TZ, 'yyyy-MM-dd HH:mm:ss');
+      if (i === 11) return Utilities.parseDate(x, TZ, 'yyyy-MM-dd');
+      if ([6, 8, 12, 13, 14, 15, 17].includes(i) && /^\d+$/.test(String(x))) return Number(x);
+      return x;
+    });
+    if (linha) sh.getRange(linha, 1, 1, 18).setValues([v]);
+    else { const nova = sh.getLastRow() + 1; sh.getRange(nova, 1, 1, 18).setValues([v]); onde[f.id] = nova; }
+  });
+  apagar.sort((a, b) => b - a).forEach(l => sh.deleteRow(l));
+  SpreadsheetApp.flush();
+  chamar_('noite_encanto_exp_exportar_ok', { p_token: TOKEN, p_itens: fila.map(f => ({ id: f.id, em: f.em })) });
+  console.log('Do app para a planilha: ' + fila.length);
+  return fila.length;
+}
+
+function sincronizarRecentes() {
+  const trava = LockService.getScriptLock();
+  if (!trava.tryLock(60000)) return { enviados: 0, recebidos: 0 };
+  try {
+    const enviados = exportarDoApp();
+    const sh = SpreadsheetApp.getActive().getSheetByName('Lançamento');
+    const linhas = lancamentos_(sh.getLastRow() - RECENTES + 1);
+    const n = enviarEmLotes_('lancamentos', linhas);
+    console.log('Recentes: ' + linhas.length + ' lidos, ' + n + ' novos/alterados');
+    return { enviados: enviados, recebidos: n };
+  } finally { trava.releaseLock(); }
+}
+
+// Botão "Puxar do AppSheet agora" (o app chama este endereço com o token).
+function doPost(e) {
+  const saida = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (!e || !e.parameter || e.parameter.token !== TOKEN) return saida({ ok: false, erro: 'Não autorizado' });
+  try { const r = sincronizarRecentes(); return saida({ ok: true, enviados: r.enviados, recebidos: r.recebidos }); }
+  catch (err) { return saida({ ok: false, erro: String(err && err.message || err) }); }
 }
 
 function sincronizarTudo() {
+  exportarDoApp();
   const ss = SpreadsheetApp.getActive();
   const esp = ss.getSheetByName('Espaços');
   const espacos = esp.getRange(2, 2, Math.max(1, esp.getLastRow() - 1), 1).getValues().map(r => [cel_(r[0])]);

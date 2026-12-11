@@ -3,14 +3,14 @@ import { db, ctx } from '../app.js';
 import { h, num, toast, rpc, msgErro, baixarCSV, dataHora } from '../util.js';
 import { somaDias } from '../matriz.js';
 import { hojeSP, carregando, caixaErro } from '../exp.js';
-import { abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
+import { podeLancar, botaoPuxar, puxarAppSheet, abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
 
 export async function render(el, _preset, ativa) {
   const hoje = hojeSP(), ger = ctx.exp.perfil === 'gerente';
   let de = somaDias(hoje, -6), ate = hoje, busca = '', lista = [], arm = null, cfg = null, confirmar = '';
   el.innerHTML = `<div id="movs">
     <div class="cab"><div><h1>Movimentos</h1><p>Entradas e saídas de mercadoria nos boxes</p></div>
-      <div class="acoes"><button class="btn" id="csv">⬇️ Exportar CSV</button></div></div>
+      <div class="acoes"><span id="acoes-mov" style="display:contents"></span><button class="btn" id="csv">⬇️ Exportar CSV</button></div></div>
     <form class="card filtros" id="f-filtro">
       <label class="campo">De<input type="date" name="de" value="${de}"></label>
       <label class="campo">Até<input type="date" name="ate" value="${ate}"></label>
@@ -25,10 +25,12 @@ export async function render(el, _preset, ativa) {
       [lista, arm, cfg] = await Promise.all([rpc(db, 'noite_encanto_exp_movimentos', { p_de: de, p_ate: ate, p_busca: busca }),
         arm ? Promise.resolve(arm) : rpc(db, 'noite_encanto_exp_armazem'), cfg ? Promise.resolve(cfg) : rpc(db, 'noite_encanto_exp_config')]);
     } catch (e) { if (ativa()) res.innerHTML = caixaErro(msgErro(e)); return; }
-    if (ativa()) desenhar();
+    if (!ativa()) return;
+    raiz.querySelector('#acoes-mov').innerHTML = botaoPuxar(arm.origem);
+    desenhar();
   }
 
-  const podeMexer = (m) => arm.origem === 'app' && (ger || (m.operador_id === ctx.exp.operador_id && m.data_hora.slice(0, 10) >= somaDias(hoje, -1)));
+  const podeMexer = (m) => podeLancar(arm.origem) && (arm.origem === 'app' || m.origem === 'app') && (ger || (m.operador_id === ctx.exp.operador_id && m.data_hora.slice(0, 10) >= somaDias(hoje, -1)));
 
   function desenhar() {
     const ent = lista.filter(m => m.movimento === 'ENTRADA').reduce((t, m) => t + m.qtd, 0);
@@ -67,6 +69,7 @@ export async function render(el, _preset, ativa) {
       return;
     }
     if (b.dataset.hist) { abrirHistorico(+b.dataset.hist); return; }
+    if (b.dataset.puxar !== undefined) { arm = null; puxarAppSheet(b, carregar); return; }
     if (b.dataset.ed) {
       const m = lista.find(x => x.id === b.dataset.ed);
       abrirMovimento({ ...m }, { espacos: arm.espacos.map(x => x.nome), operadores: cfg.operadores }, carregar);

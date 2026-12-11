@@ -108,11 +108,31 @@ export function abrirMovimento(base, contexto, aoSalvar) {
   };
 }
 
+const quando = (a) => a.atualizado ? ' (última alteração recebida ' + new Date(a.atualizado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ')' : '';
+export const podeLancar = (origem) => origem === 'app' || origem === 'ambos';
 export const avisoOrigem = (a) => a.origem === 'planilha'
-  ? `<div class="aviso-box">As entradas e saídas ainda são lançadas no <b>AppSheet</b>. Aqui é um espelho que atualiza a cada 5 minutos
-     ${a.atualizado ? '(última alteração recebida ' + new Date(a.atualizado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ')' : ''}.
+  ? `<div class="aviso-box">As entradas e saídas ainda são lançadas no <b>AppSheet</b>. Aqui é um espelho que atualiza a cada 5 minutos${quando(a)}.
      ${ctx.exp.perfil === 'gerente' ? 'Para passar a lançar por aqui, use <a href="#/cadastros">Cadastros e acessos</a>.' : ''}</div>`
+  : a.origem === 'ambos'
+  ? `<div class="aviso-box">Os lançamentos podem ser feitos <b>aqui ou no AppSheet</b>. O que é lançado aqui vai para a planilha do AppSheet,
+     e o que é lançado lá chega aqui a cada 5 minutos${quando(a)}. Use <b>🔄 Puxar do AppSheet agora</b> para trazer na hora.
+     Lançamentos feitos no AppSheet se alteram no AppSheet.</div>`
   : '';
+
+export const botaoPuxar = (origem) => origem === 'app' ? '' : '<button class="btn" data-puxar>🔄 Puxar do AppSheet agora</button>';
+
+// Botão "Puxar do AppSheet agora": aciona o script da planilha (envia o que foi lançado aqui e traz o que foi lançado lá).
+export async function puxarAppSheet(botao, depois) {
+  const txt = botao.textContent; botao.disabled = true; botao.textContent = 'Puxando… (uns 20 segundos)';
+  try {
+    const { data, error } = await db.functions.invoke('exp-atualizar-pedidos', { body: { acao: 'appsheet' } });
+    if (error) throw error;
+    if (!data || !data.ok) throw new Error((data && data.erro) || 'Não foi possível falar com o AppSheet');
+    toast(`Pronto: ${num(data.recebidos)} lançamento(s) novo(s) ou alterado(s) do AppSheet` + (data.enviados ? `, ${num(data.enviados)} enviado(s) daqui para lá.` : '.'), 'ok');
+  } catch (e) { toast(msgErro(e), 'erro'); }
+  botao.disabled = false; botao.textContent = txt;
+  depois && await depois();
+}
 
 function perguntarCompleto(r, aoSalvar) {
   const fechar = modal({ titulo: `Pedido ${num(r.pedido)} completou`, corpo: `

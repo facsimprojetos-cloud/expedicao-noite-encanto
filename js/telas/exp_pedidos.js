@@ -3,7 +3,7 @@
 import { db } from '../app.js';
 import { h, num, rpc, msgErro, toast, data as fData, dataHora } from '../util.js';
 import { hojeSP, carregando, caixaErro } from '../exp.js';
-import { abrirMovimento, avisoOrigem, abrirHistorico } from '../armazem.js';
+import { podeLancar, abrirMovimento, avisoOrigem, abrirHistorico } from '../armazem.js';
 
 export async function render(el, _preset, ativa) {
   let lista = [], arm = null, cfg = null, status = null, busca = '', filtro = 'todos', atualizando = false;
@@ -48,7 +48,7 @@ export async function render(el, _preset, ativa) {
         <td class="n">${p.no_armazem ? `<b>${num(p.no_armazem)}</b><div class="muted peq">${h(p.espacos || '')}</div>` : '<span class="muted">–</span>'}</td>
         <td>${p.situacao ? `<span class="chip ${p.situacao === 'COMPLETO' ? 'ok' : 'alerta'}">${h(p.situacao)}</span>` : '<span class="muted peq">sem movimento</span>'}
           ${p.embalado ? '<span class="chip info">embalado</span>' : ''}${p.entrega ? `<span class="chip">entregue ${h(fData(p.entrega))}</span>` : ''}</td>
-        <td class="n">${arm.origem === 'app' ? `<button class="btn peq pri" data-sep="${p.pedido}">Separar</button>` : ''}
+        <td class="n">${podeLancar(arm.origem) ? `<button class="btn peq pri" data-sep="${p.pedido}">Separar</button>` : ''}
           ${p.entradas ? `<button class="btn peq" data-hist="${p.pedido}">📜</button>` : ''}</td></tr>`; }).join('')
         || '<tr><td colspan="9" class="muted">Nenhum pedido com esse filtro.</td></tr>'}
       </tbody></table></div>

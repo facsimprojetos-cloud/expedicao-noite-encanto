@@ -3,7 +3,7 @@
 import { db, ctx } from '../app.js';
 import { h, num, rpc, msgErro, data as fData } from '../util.js';
 import { carregando, caixaErro } from '../exp.js';
-import { abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
+import { podeLancar, botaoPuxar, puxarAppSheet, abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
 
 export async function render(el, modo, ativa) {
   const logistica = modo === 'logistica';
@@ -21,8 +21,8 @@ export async function render(el, modo, ativa) {
     try { [dados, cfg] = await Promise.all([rpc(db, 'noite_encanto_exp_armazem'), rpc(db, 'noite_encanto_exp_config')]); }
     catch (e) { if (ativa()) res.innerHTML = caixaErro(msgErro(e)); return; }
     if (!ativa()) return;
-    el.querySelector('#acoes').innerHTML = dados.origem === 'app'
-      ? '<button class="btn pri" data-novo="ENTRADA">⬇️ Entrada</button><button class="btn" data-novo="SAÍDA">⬆️ Saída</button>' : '';
+    el.querySelector('#acoes').innerHTML = (podeLancar(dados.origem)
+      ? '<button class="btn pri" data-novo="ENTRADA">⬇️ Entrada</button><button class="btn" data-novo="SAÍDA">⬆️ Saída</button>' : '') + botaoPuxar(dados.origem);
     desenhar();
   }
 
@@ -32,7 +32,7 @@ export async function render(el, modo, ativa) {
 
   function card(s) {
     const falta = s.qtd_pedido ? s.qtd_pedido - s.saldo : null;
-    const app = dados.origem === 'app';
+    const app = podeLancar(dados.origem);
     return `<div class="exp-saldo">
       <div class="exp-saldo-cab"><span class="exp-box">${h(s.espaco)}</span>
         <span class="chip ${s.situacao === 'COMPLETO' ? 'ok' : 'alerta'}">${h(s.situacao || '—')}</span></div>
@@ -86,6 +86,7 @@ export async function render(el, modo, ativa) {
     const b = e.target.closest('button'); if (!b || !dados) return;
     if (b.dataset.box !== undefined) { boxSel = boxSel === b.dataset.box ? '' : b.dataset.box; desenhar(); return; }
     if (b.dataset.hist) { abrirHistorico(+b.dataset.hist); return; }
+    if (b.dataset.puxar !== undefined) { puxarAppSheet(b, carregar); return; }
     if (b.dataset.novo) abrirMovimento({ movimento: b.dataset.novo, espaco: boxSel || '' }, contexto(), carregar);
     if (b.dataset.acao) {
       const s = dados.saldos.find(x => chave(x) === b.dataset.k); if (!s) return;

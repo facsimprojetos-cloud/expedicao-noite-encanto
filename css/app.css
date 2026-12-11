@@ -346,3 +346,11 @@ body.so-operador .exp-opbar{top:48px}
 .exp-log li{border-left:3px solid var(--linha);padding:4px 10px}
 .exp-log s{color:var(--sub)}
 .lnk{border:0;background:none;padding:0;color:var(--pri);text-decoration:underline;cursor:pointer;font:inherit}
+
+/* Cadastros: onde são lançadas as entradas e saídas */
+.exp-origens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; margin-bottom: 10px; }
+.exp-origem { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px;
+  border: 1px solid var(--linha); background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+.exp-origem small { color: var(--sub); line-height: 1.35; }
+.exp-origem.sel { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 25%, transparent); cursor: default; }
+.exp-origem:not(.sel):hover { border-color: var(--acento); }

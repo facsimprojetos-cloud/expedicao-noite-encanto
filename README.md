@@ -60,3 +60,14 @@ No site existe **apenas a chave publicável** do Supabase. Nunca colocar a chave
 
 ## Publicar uma alteração
 Rodar `python3 ferramentas/versao.py` antes de cada commit que mude `js/` ou `css/` (carimba a versão no `index.html`).
+
+## Modo "os dois" (AppSheet + app ao mesmo tempo)
+
+Em Cadastros > Armazém a gerência escolhe: **Só no AppSheet**, **Nos dois** ou **Só neste app**.
+
+- Nos dois: o que é lançado, alterado ou apagado no app entra na fila `noite_encanto.exp_export_fila` e o script da
+  planilha da Expedição (`exportarDoApp`, roda a cada 5 minutos junto com `sincronizarRecentes`) escreve na aba Lançamento.
+- Lançamentos feitos no AppSheet só se alteram no AppSheet; os feitos no app, só no app.
+- Botão **🔄 Puxar do AppSheet agora** (Armazém e Movimentos): função `exp-atualizar-pedidos` com `{acao:'appsheet'}`
+  chama o App da Web do script (doPost com o token), que envia a fila e traz os lançamentos recentes.
+  O endereço fica em `exp_config_privada` (chave `EXP_WEBAPP_URL`).

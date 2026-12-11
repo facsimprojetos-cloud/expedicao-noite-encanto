@@ -4,7 +4,7 @@ import { h, toast, rpc, msgErro } from '../util.js';
 import { padrao, hhmm, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
-  let cfg = null, acessos = [], confOrigem = false;
+  let cfg = null, acessos = [], confOrigem = '';
   el.innerHTML = `
     <div class="cab"><div><h1>Cadastros e acessos</h1><p>${h(ctx.exp.setor_nome)} · operadores, atividades, jornada e quem entra no app</p></div></div>
     <div id="res">${carregando}</div>`;
@@ -41,12 +41,17 @@ export async function render(el, _preset, ativa) {
           Mudar um tempo padrão vale dali para frente; os dias já lançados guardam o tempo da época.</p></div>
 
       <div class="card"><h2>Armazém: onde são lançadas as entradas e saídas</h2>
-        ${cfg.movimentos_origem === 'app'
-          ? `<p class="ok-box">As entradas e saídas são lançadas <b>neste app</b> (telas Armazém, Pedidos a separar e Movimentos). O AppSheet não grava mais aqui.</p>
-             <button class="btn" data-origem="planilha">${confOrigem ? 'Confirmar: voltar a receber do AppSheet' : 'Voltar a receber do AppSheet'}</button>`
-          : `<p class="aviso-box">Hoje as entradas e saídas ainda são lançadas no <b>AppSheet</b>; este app recebe uma cópia a cada 5 minutos e usa para o Armazém, a Logística e o “lançar mercadoria” do Meu dia.</p>
-             <p class="muted peq">Quando a equipe estiver pronta, passe a lançar por aqui. A partir daí o app para de receber do AppSheet — avise a equipe para não lançar mais por lá.</p>
-             <button class="btn pri" data-origem="app">${confOrigem ? 'Confirmar: lançar só por este app a partir de agora' : 'Passar a lançar por este app'}</button>`}
+        ${(() => {
+          const o = cfg.movimentos_origem || 'planilha';
+          const op = [
+            ['planilha', 'Só no AppSheet', 'A equipe lança no AppSheet; o app só mostra (atualiza a cada 5 minutos).'],
+            ['ambos', 'Nos dois', 'A equipe lança aqui ou no AppSheet. O que é lançado aqui também vai para a planilha do AppSheet.'],
+            ['app', 'Só neste app', 'O app para de receber do AppSheet. Avise a equipe para não lançar mais por lá.']];
+          return `<div class="exp-origens">${op.map(([v, t, d]) => `<button class="exp-origem ${o === v ? 'sel' : ''}" data-origem="${v}" ${o === v ? 'disabled' : ''}>
+              <b>${o === v ? '✅ ' : ''}${t}</b><small>${d}</small></button>`).join('')}</div>
+            ${confOrigem ? `<p class="aviso-box">Confirma mudar para <b>${op.find(x => x[0] === confOrigem)[1]}</b>?
+              <button class="btn pri peq" data-origem="${confOrigem}" data-conf="1">Confirmar</button> <button class="btn peq" data-cancelar-origem>Cancelar</button></p>` : ''}`;
+        })()}
       </div>
 
       <div class="card"><h2>Jornada</h2>
@@ -96,11 +101,14 @@ export async function render(el, _preset, ativa) {
 
   res.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cancelarOrigem !== undefined) { confOrigem = ''; desenhar(); return; }
     if (b.dataset.origem) {
-      if (!confOrigem) { confOrigem = true; desenhar(); return; }
-      confOrigem = false;
-      enviar('noite_encanto_exp_origem_salvar', { p_origem: b.dataset.origem },
-        b.dataset.origem === 'app' ? 'Pronto: as entradas e saídas agora são lançadas neste app.' : 'O app volta a receber os lançamentos do AppSheet.', b);
+      if (!b.dataset.conf) { confOrigem = b.dataset.origem; desenhar(); return; }
+      const v = b.dataset.origem; confOrigem = '';
+      enviar('noite_encanto_exp_origem_salvar', { p_origem: v }, {
+        app: 'Pronto: as entradas e saídas agora são lançadas só neste app.',
+        ambos: 'Pronto: dá para lançar aqui e no AppSheet ao mesmo tempo.',
+        planilha: 'O app volta a só receber os lançamentos do AppSheet.' }[v], b);
       return;
     }
     if (b.dataset.editar) {
