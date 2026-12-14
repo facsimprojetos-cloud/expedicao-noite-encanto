@@ -368,3 +368,4 @@ body.so-operador .exp-opbar{top:48px}
 .exp-quem .btn{font-size:17px;padding:14px}
 .exp-ops{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;font-weight:500}
 .exp-ops label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.exp-pin{font-size:22px;letter-spacing:8px;text-align:center}

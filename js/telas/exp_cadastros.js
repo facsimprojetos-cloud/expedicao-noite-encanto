@@ -4,7 +4,7 @@ import { h, toast, rpc, msgErro } from '../util.js';
 import { padrao, hhmm, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
-  let cfg = null, acessos = [], confOrigem = '';
+  let cfg = null, acessos = [], confOrigem = '', confPin = null;
   el.innerHTML = `
     <div class="cab"><div><h1>Cadastros e acessos</h1><p>${h(ctx.exp.setor_nome)} · operadores, atividades, jornada e quem entra no app</p></div></div>
     <div id="res">${carregando}</div>`;
@@ -25,12 +25,13 @@ export async function render(el, _preset, ativa) {
           <td><input class="inp" name="nome" value="${h(o.nome)}" maxlength="40"></td>
           <td><input class="inp num" name="meta" inputmode="numeric" value="${o.meta_pct}"></td>
           <td><input type="checkbox" name="ativo" ${o.ativo ? 'checked' : ''} aria-label="Ativo"></td>
-          <td class="n"><button class="btn peq" data-salvar="op">Salvar</button></td></tr>`).join('')}
+          <td class="n"><button class="btn peq" data-salvar="op">Salvar</button>
+            <button class="btn peq" data-pin="${o.id}" title="Volta o PIN para 1234; o operador cria um novo no próximo acesso">${confPin === o.id ? 'Confirmar' : 'PIN → 1234'}</button></td></tr>`).join('')}
         <tr data-linha="op" data-id=""><td><input class="inp" name="nome" placeholder="Novo operador" maxlength="40"></td>
           <td><input class="inp num" name="meta" inputmode="numeric" value="85"></td><td><input type="checkbox" name="ativo" checked aria-label="Ativo"></td>
           <td class="n"><button class="btn peq pri" data-salvar="op">Adicionar</button></td></tr>
         </tbody></table></div>
-        <p class="muted peq">Operador desativado sai do cronograma, mas o histórico dele continua. Um operador novo entra no cronograma quando você marca o nome dele em “Montar cronograma”.</p></div>
+        <p class="muted peq">Operador desativado sai do cronograma, mas o histórico dele continua. O PIN só é pedido quando um login é usado por mais de um operador; se alguém esquecer, use “PIN → 1234”. Um operador novo entra no cronograma quando você marca o nome dele em “Montar cronograma”.</p></div>
 
       <div class="card"><h2>Atividades e tempo padrão</h2>
         <div class="tabela-wrap"><table class="exp-form"><thead><tr><th>Atividade</th><th>Como mede</th><th>Unidade</th><th>Tempo padrão (s)</th><th>Ativa</th><th>Equivale</th><th></th></tr></thead><tbody>
@@ -102,6 +103,13 @@ export async function render(el, _preset, ativa) {
 
   res.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pin) {
+      const id = +b.dataset.pin;
+      if (confPin !== id) { confPin = id; desenhar(); return; }
+      confPin = null;
+      enviar('noite_encanto_exp_pin_zerar', { p_operador: id }, 'PIN voltou para 1234. O operador cria um novo no próximo acesso.', b);
+      return;
+    }
     if (b.dataset.cancelarOrigem !== undefined) { confOrigem = ''; desenhar(); return; }
     if (b.dataset.origem) {
       if (!b.dataset.conf) { confOrigem = b.dataset.origem; desenhar(); return; }

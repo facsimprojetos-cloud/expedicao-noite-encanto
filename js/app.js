@@ -2,14 +2,15 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_KEY, EMPRESA, SUBTITULO } from './config.js';
 import { h, toast, rpc } from './util.js';
 
-// Quando um e-mail é usado por mais de um operador, o app manda quem está usando no cabeçalho "x-operador".
-const CHAVE_OP = 'exp_operador';
-export const operadorEscolhido = () => { try { return localStorage.getItem(CHAVE_OP) || ''; } catch { return ''; } };
-const guardarOperador = (id) => { try { id ? localStorage.setItem(CHAVE_OP, String(id)) : localStorage.removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
+// Login usado por mais de um operador: depois do PIN, o servidor dá um código ("token") que o app manda
+// no cabeçalho "x-operador-token". Sem ele o servidor não sabe (nem aceita) em nome de quem lançar.
+const CHAVE_OP = 'exp_operador_token';
+const tokenOperador = () => { try { return localStorage.getItem(CHAVE_OP) || ''; } catch { return ''; } };
+const guardarToken = (t) => { try { t ? localStorage.setItem(CHAVE_OP, t) : localStorage.removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
 const fetchComOperador = (url, opcoes = {}) => {
-  const op = operadorEscolhido();
-  if (op && String(url).startsWith(SUPABASE_URL)) {
-    const cab = new Headers(opcoes.headers || {}); cab.set('x-operador', op);
+  const tok = tokenOperador();
+  if (tok && String(url).startsWith(SUPABASE_URL)) {
+    const cab = new Headers(opcoes.headers || {}); cab.set('x-operador-token', tok);
     opcoes = { ...opcoes, headers: cab };
   }
   return fetch(url, opcoes);
@@ -70,7 +71,11 @@ function montarLayout() {
   const sair = async () => { await db.auth.signOut(); location.hash = ''; location.reload(); };
   document.getElementById('sair').onclick = sair;
   const trocar = document.getElementById('trocar-op');
-  if (trocar) trocar.onclick = () => { guardarOperador(''); iniciado = false; iniciar(); };
+  if (trocar) trocar.onclick = async () => {
+    const t = tokenOperador(); guardarToken('');
+    if (t) rpc(db, 'noite_encanto_exp_pin_sair', { p_token: t }).catch(() => {});
+    iniciado = false; iniciar();
+  };
   const lateral = document.getElementById('lateral');
   const layout = document.querySelector('.layout'), btRec = document.getElementById('recolher');
   const aplicar = (rec) => {
@@ -190,13 +195,56 @@ function telaNovaSenha() {
   };
 }
 
+// "Quem é você?" -> PIN -> (no primeiro acesso) PIN novo. Devolve o token do operador.
 function quemEVoce(ops) {
   return new Promise((ok) => {
-    document.getElementById('app').innerHTML = `<div class="login"><div class="card">
-      <h1 style="margin:0 0 4px">Quem é você?</h1>
-      <p class="muted peq" style="margin:0 0 14px">Este login é usado por mais de um operador. Escolha o seu para ver o seu dia e lançar no seu nome.</p>
-      <div class="exp-quem">${ops.map(o => `<button class="btn pri" data-op="${o.id}">${h(o.nome)}</button>`).join('')}</div></div></div>`;
-    document.querySelectorAll('[data-op]').forEach(b => { b.onclick = () => ok(b.dataset.op); });
+    const app = document.getElementById('app');
+    const campoPin = (nome, rotulo) => `<label class="campo">${rotulo}<input name="${nome}" type="password" inputmode="numeric" pattern="[0-9]*"
+      maxlength="6" autocomplete="off" required class="exp-pin"></label>`;
+    const escolher = () => {
+      app.innerHTML = `<div class="login"><div class="card">
+        <h1 style="margin:0 0 4px">Quem é você?</h1>
+        <p class="muted peq" style="margin:0 0 14px">Este login é usado por mais de um operador. Toque no seu nome e digite o seu PIN.</p>
+        <div class="exp-quem">${ops.map(o => `<button class="btn pri" data-op="${o.id}">${h(o.nome)}</button>`).join('')}</div>
+        <button class="btn peq" id="sair-q" style="margin-top:14px">Sair deste login</button></div></div>`;
+      app.querySelectorAll('[data-op]').forEach(b => { b.onclick = () => pedirPin(ops.find(o => String(o.id) === b.dataset.op)); });
+      app.querySelector('#sair-q').onclick = async () => { await db.auth.signOut(); location.reload(); };
+    };
+    const pedirPin = (o) => {
+      app.innerHTML = `<div class="login"><div class="card"><form id="f-pin">
+        <h1 style="margin:0 0 4px">${h(o.nome)}</h1>
+        <p class="muted peq" style="margin:0 0 12px">Digite o seu PIN. No primeiro acesso o PIN é <b>1234</b>.</p>
+        ${campoPin('pin', 'PIN')}
+        <div class="acoes" style="margin-top:12px"><button type="button" class="btn" id="voltar">Voltar</button><button class="btn pri">Entrar</button></div>
+      </form></div></div>`;
+      const f = app.querySelector('#f-pin'); f.pin.focus();
+      app.querySelector('#voltar').onclick = escolher;
+      f.onsubmit = async (e) => {
+        e.preventDefault(); const bt = f.querySelector('.pri'); bt.disabled = true;
+        try {
+          const r = await rpc(db, 'noite_encanto_exp_pin_entrar', { p_operador: o.id, p_pin: f.pin.value });
+          if (r.trocar) return novoPin(o, f.pin.value);
+          ok(r.token);
+        } catch (err) { toast(err.message, 'erro'); bt.disabled = false; f.pin.value = ''; f.pin.focus(); }
+      };
+    };
+    const novoPin = (o, atual) => {
+      app.innerHTML = `<div class="login"><div class="card"><form id="f-novo">
+        <h1 style="margin:0 0 4px">Crie o seu PIN, ${h(o.nome)}</h1>
+        <p class="muted peq" style="margin:0 0 12px">De 4 a 6 números, diferente de 1234. Não conte para ninguém: é ele que garante que só você lança no seu nome.</p>
+        ${campoPin('a', 'PIN novo')}${campoPin('b', 'Repita o PIN novo')}
+        <div class="acoes" style="margin-top:12px"><button class="btn pri">Salvar PIN e entrar</button></div>
+      </form></div></div>`;
+      const f = app.querySelector('#f-novo'); f.a.focus();
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        if (f.a.value !== f.b.value) { toast('Os dois PINs não são iguais.', 'erro'); f.b.value = ''; return f.b.focus(); }
+        const bt = f.querySelector('.pri'); bt.disabled = true;
+        try { const r = await rpc(db, 'noite_encanto_exp_pin_trocar', { p_operador: o.id, p_pin_atual: atual, p_pin_novo: f.a.value }); toast('PIN salvo.', 'ok'); ok(r.token); }
+        catch (err) { toast(err.message, 'erro'); bt.disabled = false; }
+      };
+    };
+    escolher();
   });
 }
 
@@ -215,11 +263,10 @@ async function iniciar() {
     return;
   }
   if (!exp) { iniciado = false; return telaSemAcesso(session.user.email); }
-  // e-mail usado por mais de um operador: pergunta quem é (e lembra neste aparelho)
+  // e-mail usado por mais de um operador: pergunta quem é e pede o PIN (o aparelho lembra até "Trocar operador")
   const ops = exp.perfil === 'operador' ? (exp.operadores || []) : [];
-  if (ops.length > 1 && !ops.some(o => String(o.id) === operadorEscolhido())) {
-    const id = await quemEVoce(ops);
-    guardarOperador(id);
+  if (ops.length > 1 && !exp.operador_id) {
+    guardarToken(await quemEVoce(ops));
     try { exp = await rpc(db, 'noite_encanto_exp_eu'); } catch (e) { iniciado = false; return toast(e.message, 'erro'); }
   }
   Object.assign(ctx, { email: exp.email, nome: exp.nome, perfil: exp.perfil, exp });
