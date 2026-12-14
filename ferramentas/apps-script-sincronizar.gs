@@ -3,7 +3,7 @@
  * Fica dentro da planilha (Extensões > Apps Script).
  *
  *  - instalar(): roda uma vez. Envia tudo (boxes, clientes, histórico de lançamentos) e cria os gatilhos:
- *      * a cada 5 minutos: envia os lançamentos mais recentes (o "lançar mercadoria" do Meu dia sai daqui)
+ *      * a cada 1 minuto (no horário de trabalho): envia os lançamentos mais recentes (o "lançar mercadoria" do Meu dia sai daqui)
  *      * todo dia às 3h: envia tudo de novo e apaga do app o que foi apagado na planilha
  *  - Modo "os dois" (Cadastros > Armazém): o que for lançado, alterado ou apagado no app é escrito
  *    na aba Lançamento por exportarDoApp(), que roda junto com cada sincronização.
@@ -94,15 +94,49 @@ function exportarDoApp() {
   return fila.length;
 }
 
-function sincronizarRecentes() {
+// Resumo (hash) de um conjunto de linhas, para só mandar ao app quando algo mudou.
+function resumo_(v) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(v), Utilities.Charset.UTF_8));
+}
+
+// Fora do horário de trabalho (seg a sáb, 6h às 19h) roda só a cada 15 minutos, para poupar a cota diária do Google.
+function horarioDeTrabalho_() {
+  const agora = new Date();
+  const dia = Number(Utilities.formatDate(agora, TZ, 'u')); // 1 = segunda ... 7 = domingo
+  const hora = Number(Utilities.formatDate(agora, TZ, 'H'));
+  return dia <= 6 && hora >= 6 && hora < 19;
+}
+
+// Roda a cada minuto (gatilho) e no botão "Puxar do AppSheet agora" (forcar = true).
+function sincronizarRecentes(forcar) {
+  forcar = forcar === true;
+  if (!forcar && !horarioDeTrabalho_() && new Date().getMinutes() % 15 !== 0) return { enviados: 0, recebidos: 0 };
   const trava = LockService.getScriptLock();
-  if (!trava.tryLock(60000)) return { enviados: 0, recebidos: 0 };
+  if (!trava.tryLock(forcar ? 60000 : 5000)) return { enviados: 0, recebidos: 0 };
   try {
+    const props = PropertiesService.getScriptProperties();
     const enviados = exportarDoApp();
     const sh = SpreadsheetApp.getActive().getSheetByName('Lançamento');
-    const linhas = lancamentos_(sh.getLastRow() - RECENTES + 1);
-    const n = enviarEmLotes_('lancamentos', linhas);
-    console.log('Recentes: ' + linhas.length + ' lidos, ' + n + ' novos/alterados');
+    const ultima = sh.getLastRow();
+
+    // 1) lançamentos novos ou alterados no AppSheet (últimas linhas)
+    const linhas = lancamentos_(ultima - RECENTES + 1);
+    const h = resumo_(linhas);
+    let n = 0;
+    if (forcar || enviados || h !== props.getProperty('resumoRecentes')) {
+      n = enviarEmLotes_('lancamentos', linhas);
+      props.setProperty('resumoRecentes', h);
+    }
+
+    // 2) lançamentos apagados no AppSheet: quando a lista de códigos muda, manda a lista inteira
+    const ids = sh.getRange(2, 1, ultima - 1, 1).getValues().map(r => String(r[0]).trim()).filter(Boolean);
+    const hi = resumo_(ids);
+    if (ids.length >= 1000 && (forcar || hi !== props.getProperty('resumoIds'))) {
+      const r = rpc_('lancamentos_ids', ids);
+      props.setProperty('resumoIds', hi);
+      if (r.gravados) console.log('Apagados no app (apagados na planilha): ' + r.gravados);
+    }
+    if (enviados || n) console.log('Do app: ' + enviados + ' | do AppSheet: ' + n);
     return { enviados: enviados, recebidos: n };
   } finally { trava.releaseLock(); }
 }
@@ -111,7 +145,7 @@ function sincronizarRecentes() {
 function doPost(e) {
   const saida = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (!e || !e.parameter || e.parameter.token !== TOKEN) return saida({ ok: false, erro: 'Não autorizado' });
-  try { const r = sincronizarRecentes(); return saida({ ok: true, enviados: r.enviados, recebidos: r.recebidos }); }
+  try { const r = sincronizarRecentes(true); return saida({ ok: true, enviados: r.enviados, recebidos: r.recebidos }); }
   catch (err) { return saida({ ok: false, erro: String(err && err.message || err) }); }
 }
 
@@ -138,9 +172,16 @@ function sincronizarTudo() {
 
 function instalar() {
   desinstalar();
-  ScriptApp.newTrigger('sincronizarRecentes').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('sincronizarRecentes').timeBased().everyMinutes(1).create();
   ScriptApp.newTrigger('sincronizarTudo').timeBased().atHour(3).everyDays(1).inTimezone(TZ).create();
   sincronizarTudo();
+}
+
+// Só troca os gatilhos (sem reenviar tudo): a cada 1 minuto + tudo às 3h.
+function reagendar() {
+  desinstalar();
+  ScriptApp.newTrigger('sincronizarRecentes').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('sincronizarTudo').timeBased().atHour(3).everyDays(1).inTimezone(TZ).create();
 }
 
 function desinstalar() {

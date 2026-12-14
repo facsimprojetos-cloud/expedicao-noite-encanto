@@ -99,7 +99,8 @@ export function abrirMovimento(base, contexto, aoSalvar) {
     dados.pedido = String(dados.pedido || '').replace(/\D/g, '');
     try {
       const r = await rpc(db, 'noite_encanto_exp_movimento_salvar', { p_id: d.id || null, p_dados: dados });
-      fechar(); toast(mov === 'SAÍDA' ? 'Saída lançada.' : 'Entrada lançada.', 'ok');
+      fechar(); toast((mov === 'SAÍDA' ? 'Saída lançada.' : 'Entrada lançada.') + (origemAtual === 'ambos' ? ' Enviando para o AppSheet…' : ''), 'ok');
+      enviarAoAppSheet();
       // bateu a quantidade do pedido? pergunta se quer marcar como COMPLETO
       if (r && r.movimento === 'ENTRADA' && r.pedido && r.qtd_pedido && r.entradas >= r.qtd_pedido && r.situacao !== 'COMPLETO') {
         perguntarCompleto(r, aoSalvar);
@@ -110,13 +111,22 @@ export function abrirMovimento(base, contexto, aoSalvar) {
 
 const quando = (a) => a.atualizado ? ' (última alteração recebida ' + new Date(a.atualizado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ')' : '';
 export const podeLancar = (origem) => origem === 'app' || origem === 'ambos';
-export const avisoOrigem = (a) => a.origem === 'planilha'
-  ? `<div class="aviso-box">As entradas e saídas ainda são lançadas no <b>AppSheet</b>. Aqui é um espelho que atualiza a cada 5 minutos${quando(a)}.
+// Modo atual (planilha / ambos / app), lembrado pela última tela que mostrou o aviso.
+let origemAtual = '';
+// No modo "os dois": manda já para a planilha do AppSheet (sem esperar o minuto do script). Roda em segundo plano.
+export function enviarAoAppSheet() {
+  if (origemAtual !== 'ambos') return;
+  db.functions.invoke('exp-atualizar-pedidos', { body: { acao: 'appsheet' } })
+    .then(({ data }) => { if (data && !data.ok) console.warn('AppSheet:', data.erro); })
+    .catch(e => console.warn('AppSheet:', e));
+}
+export const avisoOrigem = (a) => (origemAtual = a.origem, a.origem === 'planilha')
+  ? `<div class="aviso-box">As entradas e saídas ainda são lançadas no <b>AppSheet</b>. Aqui é um espelho que atualiza a cada minuto${quando(a)}.
      ${ctx.exp.perfil === 'gerente' ? 'Para passar a lançar por aqui, use <a href="#/cadastros">Cadastros e acessos</a>.' : ''}</div>`
   : a.origem === 'ambos'
-  ? `<div class="aviso-box">Os lançamentos podem ser feitos <b>aqui ou no AppSheet</b>. O que é lançado aqui vai para a planilha do AppSheet,
-     e o que é lançado lá chega aqui a cada 5 minutos${quando(a)}. Use <b>🔄 Puxar do AppSheet agora</b> para trazer na hora.
-     Lançamentos feitos no AppSheet se alteram no AppSheet.</div>`
+  ? `<div class="aviso-box">Os lançamentos podem ser feitos <b>aqui ou no AppSheet</b> — mas <b>cada movimento em um lugar só</b>.
+     O que é lançado, alterado ou apagado aqui vai na hora para a planilha do AppSheet (no AppSheet, toque em sincronizar para ver);
+     o que é feito lá chega aqui em até 1 minuto${quando(a)}. Use <b>🔄 Puxar do AppSheet agora</b> para trazer na hora.</div>`
   : '';
 
 export const botaoPuxar = (origem) => origem === 'app' ? '' : '<button class="btn" data-puxar>🔄 Puxar do AppSheet agora</button>';
@@ -144,7 +154,7 @@ function perguntarCompleto(r, aoSalvar) {
   raiz.querySelector('[data-nao]').onclick = fim;
   raiz.querySelector('[data-sim]').onclick = async (e) => {
     e.target.disabled = true;
-    try { await rpc(db, 'noite_encanto_exp_movimento_situacao', { p_id: r.id, p_situacao: 'COMPLETO' }); toast(`Pedido ${num(r.pedido)} marcado como COMPLETO.`, 'ok'); }
+    try { await rpc(db, 'noite_encanto_exp_movimento_situacao', { p_id: r.id, p_situacao: 'COMPLETO' }); toast(`Pedido ${num(r.pedido)} marcado como COMPLETO.`, 'ok'); enviarAoAppSheet(); }
     catch (err) { toast(msgErro(err), 'erro'); }
     fim();
   };

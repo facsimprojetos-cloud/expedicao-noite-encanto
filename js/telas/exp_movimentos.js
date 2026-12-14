@@ -3,7 +3,7 @@ import { db, ctx } from '../app.js';
 import { h, num, toast, rpc, msgErro, baixarCSV, dataHora } from '../util.js';
 import { somaDias } from '../matriz.js';
 import { hojeSP, carregando, caixaErro } from '../exp.js';
-import { podeLancar, botaoPuxar, puxarAppSheet, abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
+import { podeLancar, botaoPuxar, puxarAppSheet, enviarAoAppSheet, abrirMovimento, avisoOrigem, grade, abrirHistorico } from '../armazem.js';
 
 export async function render(el, _preset, ativa) {
   const hoje = hojeSP(), ger = ctx.exp.perfil === 'gerente';
@@ -30,7 +30,7 @@ export async function render(el, _preset, ativa) {
     desenhar();
   }
 
-  const podeMexer = (m) => podeLancar(arm.origem) && (arm.origem === 'app' || m.origem === 'app') && (ger || (m.operador_id === ctx.exp.operador_id && m.data_hora.slice(0, 10) >= somaDias(hoje, -1)));
+  const podeMexer = (m) => podeLancar(arm.origem) && (ger || (m.operador_id === ctx.exp.operador_id && m.data_hora.slice(0, 10) >= somaDias(hoje, -1)));
 
   function desenhar() {
     const ent = lista.filter(m => m.movimento === 'ENTRADA').reduce((t, m) => t + m.qtd, 0);
@@ -77,7 +77,7 @@ export async function render(el, _preset, ativa) {
     if (b.dataset.del) {
       if (confirmar !== b.dataset.del) { confirmar = b.dataset.del; desenhar(); return; }
       b.disabled = true;
-      try { await rpc(db, 'noite_encanto_exp_movimento_excluir', { p_id: b.dataset.del }); toast('Lançamento apagado.', 'ok'); confirmar = ''; await carregar(); }
+      try { await rpc(db, 'noite_encanto_exp_movimento_excluir', { p_id: b.dataset.del }); toast('Lançamento apagado.', 'ok'); enviarAoAppSheet(); confirmar = ''; await carregar(); }
       catch (err) { toast(msgErro(err), 'erro'); b.disabled = false; }
     }
   });
