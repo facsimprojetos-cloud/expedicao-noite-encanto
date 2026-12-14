@@ -184,6 +184,16 @@ export async function abrirHistorico(pedido) {
       <div class="card"><div class="muted peq">No armazém</div><b>${num(ent - sai)}</b></div>
     </div>
     <p class="peq">Previsão ${h(fData(p.previsao))} · ${p.embalado ? 'embalado' : 'não embalado'} · ${p.entrega ? 'entregue em ' + h(fData(p.entrega)) : 'não entregue'}</p>
+    ${(d.retornos || []).length ? `<div class="aviso-box"><b>↩️ Pedido retornado</b>${d.retornos.map(r => `<div class="peq">${h(dataHora(r.em))} · por <b>${h(r.feito_por)}</b>
+        · ${num(r.lancamentos)} lançamento(s) apagado(s) (${num(r.pecas_entradas || 0)} peças tinham entrado) · motivo: ${h(r.motivo)}</div>`).join('')}</div>` : ''}
+    ${ctx.exp.pode_retornar && d.movimentos.length ? `<div class="acoes" style="justify-content:flex-end;margin:6px 0"><button class="btn perigo peq" id="retornar">↩️ Retornar pedido (cliente devolveu)</button></div>
+      <form id="f-retorno" class="card" hidden style="border-color:var(--erro)">
+        <p class="peq" style="margin-top:0"><b>Retornar o pedido ${num(pedido)}</b>: apaga as <b>${num(d.movimentos.length)}</b> entradas e saídas dele aqui e no AppSheet,
+          e ele volta para <b>Pedidos a separar</b> como se fosse começar de novo. O que foi apagado fica guardado neste histórico.</p>
+        <label class="campo">Motivo do retorno *<input name="motivo" required maxlength="200" placeholder="Ex.: cliente devolveu para trocar as cores"></label>
+        <label class="campo">Para confirmar, digite o número do pedido<input name="conf" inputmode="numeric" required autocomplete="off"></label>
+        <div class="acoes" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn" id="cancelar-ret">Cancelar</button><button class="btn perigo">Apagar histórico e retornar</button></div>
+      </form>` : ''}
     <h3>Lançamentos</h3>
     <div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Mov.</th><th>Box</th><th>Grade</th><th class="n">Qtd</th><th class="n">Vol.</th><th>Situação</th><th>Responsável</th><th>Registrado por</th></tr></thead><tbody>
       ${d.movimentos.map(m => `<tr><td class="peq">${h(dataHora(m.data_hora))}</td><td>${m.movimento === 'ENTRADA' ? 'entrada' : 'saída'}</td><td>${h(m.espaco)}</td>
@@ -199,4 +209,20 @@ export async function abrirHistorico(pedido) {
       return `<li><span class="muted peq">${h(dataHora(l.em))}</span> <b>${h(l.nome || l.feito_por)}</b>
         <span class="chip ${l.acao === 'apagado' ? 'erro' : l.acao === 'alterado' ? 'alerta' : 'info'}">${l.acao}</span><div class="peq">${det}</div></li>`; }).join('')}</ul>`
       : '<p class="muted peq">Nenhuma alteração registrada. O registro vale para tudo o que for lançado, alterado ou apagado a partir de 11/12/2026.</p>'}`;
+  const bt = corpo().querySelector('#retornar'), f = corpo().querySelector('#f-retorno');
+  if (!bt) return;
+  bt.onclick = () => { f.hidden = false; bt.hidden = true; f.motivo.focus(); };
+  corpo().querySelector('#cancelar-ret').onclick = () => { f.hidden = true; bt.hidden = false; };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (String(f.conf.value).replace(/\D/g, '') !== String(pedido)) { toast('O número digitado não é o deste pedido.', 'erro'); return f.conf.focus(); }
+    const b = f.querySelector('.perigo'); b.disabled = true;
+    try {
+      const r = await rpc(db, 'noite_encanto_exp_pedido_retornar', { p_pedido: pedido, p_motivo: f.motivo.value });
+      toast(`Pedido ${num(pedido)} retornado: ${num(r.apagados)} lançamento(s) apagado(s). Ele voltou para Pedidos a separar.`, 'ok');
+      enviarAoAppSheet();
+      document.querySelector('#modal-raiz [data-fechar], #modal-raiz .modal-fechar')?.click();
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch (err) { toast(msgErro(err), 'erro'); b.disabled = false; }
+  };
 }

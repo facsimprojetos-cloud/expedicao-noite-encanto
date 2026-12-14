@@ -369,3 +369,8 @@ body.so-operador .exp-opbar{top:48px}
 .exp-ops{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;font-weight:500}
 .exp-ops label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .exp-pin{font-size:22px;letter-spacing:8px;text-align:center}
+
+/* Pedido com data de entrega preenchida: fundo roxo */
+.exp-saldo.exp-entregue{background:#f3e8ff;border-color:#c4b5fd}
+tr.exp-entregue td{background:#f3e8ff}
+tr.exp-entregue:hover td{background:#ede9fe}

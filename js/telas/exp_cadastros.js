@@ -64,11 +64,14 @@ export async function render(el, _preset, ativa) {
         <p class="muted peq">O fim do expediente fecha o último horário. O almoço é descontado do horário em que cai.</p></div>
 
       <div class="card"><h2>Quem tem acesso</h2>
-        <div class="tabela-wrap"><table><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Operador</th><th>Situação</th><th></th></tr></thead><tbody>
+        <div class="tabela-wrap"><table><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Operador</th><th>Pode retornar pedido</th><th>Situação</th><th></th></tr></thead><tbody>
           ${acessos.map(x => `<tr><td>${h(x.email)}</td><td>${h(x.nome || '')}</td><td>${x.perfil === 'gerente' ? 'Gerência' : 'Operador'}</td>
-            <td>${h((x.operadores || (x.operador_id ? [x.operador_id] : [])).map(i => nomeOp[i] || '').filter(Boolean).join(' e '))}</td><td>${x.ativo ? '<span class="chip ok">ativo</span>' : '<span class="chip">bloqueado</span>'}</td>
+            <td>${h((x.operadores || (x.operador_id ? [x.operador_id] : [])).map(i => nomeOp[i] || '').filter(Boolean).join(' e '))}</td>
+            <td>${x.perfil !== 'gerente' ? '' : ctx.exp.pode_retornar
+              ? `<label class="peq" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-retornar="${h(x.email)}" ${x.pode_retornar ? 'checked' : ''}> ${x.pode_retornar ? 'sim' : 'não'}</label>`
+              : (x.pode_retornar ? 'sim' : 'não')}</td><td>${x.ativo ? '<span class="chip ok">ativo</span>' : '<span class="chip">bloqueado</span>'}</td>
             <td class="n"><button class="btn peq" data-editar="${h(x.email)}">Editar</button></td></tr>`).join('')
-            || '<tr><td colspan="6" class="muted">Ninguém liberado ainda (os administradores da plataforma já entram como gerência).</td></tr>'}
+            || '<tr><td colspan="7" class="muted">Ninguém liberado ainda (os administradores da plataforma já entram como gerência).</td></tr>'}
         </tbody></table></div>
         <form id="f-acesso" class="filtros" style="margin-top:12px">
           <label class="campo">E-mail<input name="email" type="email" required></label>
@@ -137,7 +140,13 @@ export async function render(el, _preset, ativa) {
         p_tempo_seg: parseInt(v('seg').value, 10), p_ativo: v('ativo').checked }, id ? 'Atividade salva.' : 'Atividade cadastrada. Ela já aparece em “Montar cronograma”.', b);
     }
   });
-  res.addEventListener('submit', (e) => {
+  res.addEventListener('change', (e) => {
+    const c = e.target.closest('[data-retornar]'); if (!c) return;
+    c.disabled = true;
+    enviar('noite_encanto_exp_acesso_retornar', { p_email: c.dataset.retornar, p_pode: c.checked },
+      c.checked ? 'Liberado: essa pessoa agora pode retornar pedidos.' : 'Essa pessoa não pode mais retornar pedidos.');
+  });
+    res.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target, bt = f.querySelector('.pri');
     if (f.id === 'f-jornada') {

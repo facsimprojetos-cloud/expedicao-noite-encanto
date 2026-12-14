@@ -38,7 +38,7 @@ export async function render(el, _preset, ativa) {
       <div class="tabela-wrap"><table class="exp-ped"><thead><tr><th>Previsão</th><th class="n">Pedido</th><th>Cliente</th><th>Modelo</th>
         <th class="n">Qtd</th><th class="n">Entrou</th><th class="n">No armazém</th><th>Situação</th><th></th></tr></thead><tbody>
       ${filtrados.slice(0, 400).map(p => { const pct = p.qtd ? Math.min(100, Math.round(p.entradas / p.qtd * 100)) : 0;
-        return `<tr>
+        return `<tr class="${p.entrega ? 'exp-entregue' : ''}">
         <td class="${p.previsao < hoje ? 'txt-erro forte' : ''}">${h(fData(p.previsao))}</td>
         <td class="n">${num(p.pedido)}</td>
         <td>${h(p.cliente)}${p.localizacao && p.localizacao.replace(/[\s\-/]/g, '') ? `<div class="muted peq">${h(p.localizacao)}</div>` : ''}</td>

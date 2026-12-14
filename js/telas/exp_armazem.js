@@ -39,7 +39,7 @@ export async function render(el, modo, ativa) {
           <span class="${falta > 0 ? 'txt-erro' : falta < 0 ? 'txt-alerta' : 'txt-ok'}">${falta > 0 ? 'falta ' + num(falta) : falta < 0 ? 'passou ' + num(-falta) : '✔ completo'}</span></div>
         <div class="exp-bar"><b class="${falta <= 0 ? 'bate' : ''}" style="width:${pct}%"></b></div></div>` : '';
     const app = podeLancar(dados.origem);
-    return `<div class="exp-saldo">
+    return `<div class="exp-saldo ${s.entrega ? 'exp-entregue' : ''}">
       <div class="exp-saldo-cab"><span class="exp-box">${h(s.espaco)}</span>
         <span class="chip ${s.situacao === 'COMPLETO' ? 'ok' : 'alerta'}">${h(s.situacao || '—')}</span></div>
       <div class="forte">${h(s.cliente || 'Sem cliente')}</div>
