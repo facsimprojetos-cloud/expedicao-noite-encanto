@@ -69,7 +69,7 @@ Em Cadastros > Armazém a gerência escolhe: **Só no AppSheet**, **Nos dois** o
   planilha da Expedição (`exportarDoApp`, roda a cada 5 minutos junto com `sincronizarRecentes`) escreve na aba Lançamento.
 - Mão dupla: o app pode alterar/apagar qualquer lançamento (vai para a planilha na hora, em segundo plano, logo depois de salvar);
   o que é alterado/apagado no AppSheet também vale no app, menos o que ainda está na fila para ir à planilha.
-- O script roda a cada 1 minuto (seg–sáb 6h–19h; fora disso a cada 15 min) e só envia quando algo mudou.
+- O script roda a cada 1 minuto (seg–sex 6h–19h; fora disso a cada 15 min) e só envia quando algo mudou.
 - Saída maior que o saldo do box/pedido é recusada (evita lançar a mesma saída nos dois lugares).
 - Botão **🔄 Puxar do AppSheet agora** (Armazém e Movimentos): função `exp-atualizar-pedidos` com `{acao:'appsheet'}`
   chama o App da Web do script (doPost com o token), que envia a fila e traz os lançamentos recentes.

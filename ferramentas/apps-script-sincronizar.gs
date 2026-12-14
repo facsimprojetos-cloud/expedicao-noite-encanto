@@ -99,12 +99,12 @@ function resumo_(v) {
   return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(v), Utilities.Charset.UTF_8));
 }
 
-// Fora do horário de trabalho (seg a sáb, 6h às 19h) roda só a cada 15 minutos, para poupar a cota diária do Google.
+// Fora do horário de trabalho (seg a sex, 6h às 19h) roda só a cada 15 minutos, para poupar a cota diária do Google.
 function horarioDeTrabalho_() {
   const agora = new Date();
   const dia = Number(Utilities.formatDate(agora, TZ, 'u')); // 1 = segunda ... 7 = domingo
   const hora = Number(Utilities.formatDate(agora, TZ, 'H'));
-  return dia <= 6 && hora >= 6 && hora < 19;
+  return dia <= 5 && hora >= 6 && hora < 19;
 }
 
 // Roda a cada minuto (gatilho) e no botão "Puxar do AppSheet agora" (forcar = true).
