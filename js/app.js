@@ -4,14 +4,14 @@ import { h, toast, rpc } from './util.js';
 
 // Login usado por mais de um operador: depois do PIN, o servidor dá um código ("token") que o app manda
 // no cabeçalho "x-operador-token". Sem ele o servidor não sabe (nem aceita) em nome de quem lançar.
-// Cada aba guarda o seu operador (sessionStorage): dá para ter uma aba com cada operador.
-// Uma aba nova começa com o último operador usado neste aparelho (localStorage), e "Trocar operador" muda só aquela aba.
+// Cada aba guarda o seu operador só enquanto estiver aberta (sessionStorage): toda aba nova pede "Quem é você?" e o PIN,
+// assim cada um confirma que está no próprio nome. Recarregar a mesma aba não pede de novo.
 const CHAVE_OP = 'exp_operador_token';
 const ler = (area) => { try { return window[area].getItem(CHAVE_OP) || ''; } catch { return ''; } };
 const gravar = (area, t) => { try { t ? window[area].setItem(CHAVE_OP, t) : window[area].removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
-if (!ler('sessionStorage') && ler('localStorage')) gravar('sessionStorage', ler('localStorage'));
+try { localStorage.removeItem(CHAVE_OP); } catch { /* versões antigas guardavam aqui */ }
 const tokenOperador = () => ler('sessionStorage');
-const guardarToken = (t) => { gravar('sessionStorage', t); if (t) gravar('localStorage', t); };
+const guardarToken = (t) => gravar('sessionStorage', t);
 const fetchComOperador = (url, opcoes = {}) => {
   const tok = tokenOperador();
   if (tok && String(url).startsWith(SUPABASE_URL)) {
@@ -78,8 +78,7 @@ function montarLayout() {
   const trocar = document.getElementById('trocar-op');
   if (trocar) trocar.onclick = () => {
     // só esta aba troca; as outras abas continuam com o operador delas
-    const t = tokenOperador(); gravar('sessionStorage', '');
-    if (ler('localStorage') === t) gravar('localStorage', '');
+    gravar('sessionStorage', '');
     iniciado = false; iniciar();
   };
   const lateral = document.getElementById('lateral');
