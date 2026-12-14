@@ -31,7 +31,13 @@ export async function render(el, modo, ativa) {
     .some(v => String(v || '').toLowerCase().includes(busca)));
 
   function card(s) {
-    const falta = s.qtd_pedido ? s.qtd_pedido - s.saldo : null;
+    const entrou = s.entrou ?? s.saldo;
+    const falta = s.qtd_pedido ? s.qtd_pedido - entrou : null;
+    const pct = s.qtd_pedido ? Math.min(100, Math.round(entrou / s.qtd_pedido * 100)) : 0;
+    const barra = s.qtd_pedido ? `<div class="exp-prog">
+        <div class="exp-prog-txt"><span>Entrou <b>${num(entrou)}</b> de <b>${num(s.qtd_pedido)}</b> do pedido</span>
+          <span class="${falta > 0 ? 'txt-erro' : falta < 0 ? 'txt-alerta' : 'txt-ok'}">${falta > 0 ? 'falta ' + num(falta) : falta < 0 ? 'passou ' + num(-falta) : '✔ completo'}</span></div>
+        <div class="exp-bar"><b class="${falta <= 0 ? 'bate' : ''}" style="width:${pct}%"></b></div></div>` : '';
     const app = podeLancar(dados.origem);
     return `<div class="exp-saldo">
       <div class="exp-saldo-cab"><span class="exp-box">${h(s.espaco)}</span>
@@ -40,7 +46,8 @@ export async function render(el, modo, ativa) {
       <div class="peq">${h(s.modelo || '')}</div>
       <div class="exp-saldo-num"><b>${num(s.saldo)}</b> peças${s.volume ? ` · ${num(s.volume)} vol.` : ''}</div>
       <div class="muted peq">${grade(s) || ''}</div>
-      <div class="muted peq">Pedido ${s.pedido ? num(s.pedido) : '—'}${s.previsao ? ' · previsão ' + h(fData(s.previsao)) : ''}${s.entrega ? ' · <b>entregue ' + h(fData(s.entrega)) + '</b>' : ''}${falta > 0 ? ` · <span class="txt-erro">falta ${num(falta)}</span>` : ''}</div>
+      <div class="muted peq">Pedido ${s.pedido ? num(s.pedido) : '—'}${s.previsao ? ' · previsão ' + h(fData(s.previsao)) : ''}${s.entrega ? ' · <b>entregue ' + h(fData(s.entrega)) + '</b>' : ''}</div>
+      ${barra}
       ${s.observacao ? `<div class="peq">📝 ${h(s.observacao)}</div>` : ''}
       <div class="acoes">${app ? `<button class="btn peq" data-acao="ENTRADA" data-k="${h(chave(s))}">⬇️ Entrada</button>
         <button class="btn peq" data-acao="SAÍDA" data-k="${h(chave(s))}">⬆️ Saída</button>` : ''}

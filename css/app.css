@@ -354,3 +354,11 @@ body.so-operador .exp-opbar{top:48px}
 .exp-origem small { color: var(--sub); line-height: 1.35; }
 .exp-origem.sel { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 25%, transparent); cursor: default; }
 .exp-origem:not(.sel):hover { border-color: var(--acento); }
+
+/* Armazém: barra do pedido (quanto entrou x quantidade do pedido) */
+.exp-prog{margin:6px 0 2px}
+.exp-prog-txt{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:3px;color:var(--sub)}
+.exp-prog-txt b{color:var(--texto)}
+.exp-prog .exp-bar{height:8px}
+.txt-ok{color:var(--ok);font-weight:600}
+.txt-alerta{color:var(--alerta);font-weight:600}
