@@ -52,14 +52,29 @@ export function msgErro(e) {
   if (/Acesso não liberado/i.test(m)) return 'Seu acesso ainda não foi liberado. Fale com o administrador.';
   if (/permission denied/i.test(m)) return 'Você não tem permissão para esta consulta.';
   if (/schema cache|Could not find the function/i.test(m)) return 'O site foi atualizado. Recarregue a página (Ctrl+F5) para usar a versão nova.';
+  if (ehFalhaDeRede(m)) return 'Sem conexão com o servidor (internet ou Wi-Fi instável). Confira a conexão e tente de novo.';
   return m;
 }
 
-// Chama uma função do banco; lança erro com mensagem amigável
+const ehFalhaDeRede = (m) => /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(String(m || ''));
+// funções que gravam algo: não repetir sozinho (poderia lançar duas vezes)
+const GRAVA = /salvar|excluir|lancar|finalizar|reabrir|restaurar|situacao|pin_|importar/;
+const espera = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Chama uma função do banco; lança erro com mensagem amigável.
+// Consultas que falham por queda de internet são repetidas sozinhas (até 2 vezes).
 export async function rpc(db, fn, params) {
-  const { data, error } = await db.rpc(fn, params);
-  if (error) throw new Error(msgErro(error));
-  return data;
+  for (let tentativa = 0; ; tentativa++) {
+    const { data, error } = await db.rpc(fn, params);
+    if (!error) return data;
+    const rede = ehFalhaDeRede(error.message);
+    if (rede && !GRAVA.test(fn) && tentativa < 2) { await espera(1500 * (tentativa + 1)); continue; }
+    if (rede && GRAVA.test(fn)) {
+      throw new Error('A internet caiu no meio do envio e não deu para confirmar se foi salvo. ' +
+        'Atualize a tela e confira (por exemplo em Movimentos) antes de lançar de novo, para não lançar duas vezes.');
+    }
+    throw new Error(msgErro(error));
+  }
 }
 
 // ---------- Modal ----------
