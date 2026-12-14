@@ -371,6 +371,7 @@ body.so-operador .exp-opbar{top:48px}
 .exp-pin{font-size:22px;letter-spacing:8px;text-align:center}
 
 /* Pedido com data de entrega preenchida: fundo roxo */
-.exp-saldo.exp-entregue{background:#f3e8ff;border-color:#c4b5fd}
-tr.exp-entregue td{background:#f3e8ff}
-tr.exp-entregue:hover td{background:#ede9fe}
+.exp-saldo.exp-entregue{background:#e4d4ff;border-color:#a78bfa;box-shadow:inset 4px 0 0 #7c3aed}
+tr.exp-entregue td{background:#e4d4ff}
+tr.exp-entregue td:first-child{box-shadow:inset 4px 0 0 #7c3aed}
+tr.exp-entregue:hover td{background:#d8c2ff}
