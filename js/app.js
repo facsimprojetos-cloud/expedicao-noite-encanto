@@ -4,9 +4,14 @@ import { h, toast, rpc } from './util.js';
 
 // Login usado por mais de um operador: depois do PIN, o servidor dá um código ("token") que o app manda
 // no cabeçalho "x-operador-token". Sem ele o servidor não sabe (nem aceita) em nome de quem lançar.
+// Cada aba guarda o seu operador (sessionStorage): dá para ter uma aba com cada operador.
+// Uma aba nova começa com o último operador usado neste aparelho (localStorage), e "Trocar operador" muda só aquela aba.
 const CHAVE_OP = 'exp_operador_token';
-const tokenOperador = () => { try { return localStorage.getItem(CHAVE_OP) || ''; } catch { return ''; } };
-const guardarToken = (t) => { try { t ? localStorage.setItem(CHAVE_OP, t) : localStorage.removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
+const ler = (area) => { try { return window[area].getItem(CHAVE_OP) || ''; } catch { return ''; } };
+const gravar = (area, t) => { try { t ? window[area].setItem(CHAVE_OP, t) : window[area].removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
+if (!ler('sessionStorage') && ler('localStorage')) gravar('sessionStorage', ler('localStorage'));
+const tokenOperador = () => ler('sessionStorage');
+const guardarToken = (t) => { gravar('sessionStorage', t); if (t) gravar('localStorage', t); };
 const fetchComOperador = (url, opcoes = {}) => {
   const tok = tokenOperador();
   if (tok && String(url).startsWith(SUPABASE_URL)) {
@@ -71,9 +76,10 @@ function montarLayout() {
   const sair = async () => { await db.auth.signOut(); location.hash = ''; location.reload(); };
   document.getElementById('sair').onclick = sair;
   const trocar = document.getElementById('trocar-op');
-  if (trocar) trocar.onclick = async () => {
-    const t = tokenOperador(); guardarToken('');
-    if (t) rpc(db, 'noite_encanto_exp_pin_sair', { p_token: t }).catch(() => {});
+  if (trocar) trocar.onclick = () => {
+    // só esta aba troca; as outras abas continuam com o operador delas
+    const t = tokenOperador(); gravar('sessionStorage', '');
+    if (ler('localStorage') === t) gravar('localStorage', '');
     iniciado = false; iniciar();
   };
   const lateral = document.getElementById('lateral');
