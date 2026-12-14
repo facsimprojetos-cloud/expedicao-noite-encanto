@@ -223,6 +223,7 @@ function quemEVoce(ops) {
         e.preventDefault(); const bt = f.querySelector('.pri'); bt.disabled = true;
         try {
           const r = await rpc(db, 'noite_encanto_exp_pin_entrar', { p_operador: o.id, p_pin: f.pin.value });
+          if (r.erro) throw new Error(r.erro);
           if (r.trocar) return novoPin(o, f.pin.value);
           ok(r.token);
         } catch (err) { toast(err.message, 'erro'); bt.disabled = false; f.pin.value = ''; f.pin.focus(); }
@@ -240,7 +241,11 @@ function quemEVoce(ops) {
         e.preventDefault();
         if (f.a.value !== f.b.value) { toast('Os dois PINs não são iguais.', 'erro'); f.b.value = ''; return f.b.focus(); }
         const bt = f.querySelector('.pri'); bt.disabled = true;
-        try { const r = await rpc(db, 'noite_encanto_exp_pin_trocar', { p_operador: o.id, p_pin_atual: atual, p_pin_novo: f.a.value }); toast('PIN salvo.', 'ok'); ok(r.token); }
+        try {
+          const r = await rpc(db, 'noite_encanto_exp_pin_trocar', { p_operador: o.id, p_pin_atual: atual, p_pin_novo: f.a.value });
+          if (r.erro) throw new Error(r.erro);
+          toast('PIN salvo.', 'ok'); ok(r.token);
+        }
         catch (err) { toast(err.message, 'erro'); bt.disabled = false; }
       };
     };
