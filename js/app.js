@@ -2,8 +2,22 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_KEY, EMPRESA, SUBTITULO } from './config.js';
 import { h, toast, rpc } from './util.js';
 
+// Quando um e-mail é usado por mais de um operador, o app manda quem está usando no cabeçalho "x-operador".
+const CHAVE_OP = 'exp_operador';
+export const operadorEscolhido = () => { try { return localStorage.getItem(CHAVE_OP) || ''; } catch { return ''; } };
+const guardarOperador = (id) => { try { id ? localStorage.setItem(CHAVE_OP, String(id)) : localStorage.removeItem(CHAVE_OP); } catch { /* sem armazenamento */ } };
+const fetchComOperador = (url, opcoes = {}) => {
+  const op = operadorEscolhido();
+  if (op && String(url).startsWith(SUPABASE_URL)) {
+    const cab = new Headers(opcoes.headers || {}); cab.set('x-operador', op);
+    opcoes = { ...opcoes, headers: cab };
+  }
+  return fetch(url, opcoes);
+};
+
 export const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true }
+  auth: { persistSession: true, autoRefreshToken: true },
+  global: { fetch: fetchComOperador }
 });
 
 // ctx.exp = { email, nome, perfil: 'gerente'|'operador', setor_id, setor_nome, operador_id }
@@ -46,7 +60,8 @@ function montarLayout() {
         <nav class="menu">${itens}</nav>
         <div class="usuario-box">
           <div class="nome">${h(ctx.nome || ctx.email)}</div>
-          <div class="muted peq">${operador ? 'operador' : 'gerência'}</div>
+          <div class="muted peq">${operador ? 'operador' + (ctx.exp.operadores?.length > 1 ? ': <b>' + h((ctx.exp.operadores.find(o => o.id === ctx.exp.operador_id) || {}).nome || '') + '</b>' : '') : 'gerência'}</div>
+          ${operador && ctx.exp.operadores?.length > 1 ? '<button class="btn peq" id="trocar-op" style="margin-bottom:6px">🔁 Trocar operador</button>' : ''}
           <button class="btn peq" id="sair" title="Sair"><span class="sair-ico">⎋</span><span class="txt">Sair</span></button>
         </div>
       </aside>
@@ -54,6 +69,8 @@ function montarLayout() {
     </div>`;
   const sair = async () => { await db.auth.signOut(); location.hash = ''; location.reload(); };
   document.getElementById('sair').onclick = sair;
+  const trocar = document.getElementById('trocar-op');
+  if (trocar) trocar.onclick = () => { guardarOperador(''); iniciado = false; iniciar(); };
   const lateral = document.getElementById('lateral');
   const layout = document.querySelector('.layout'), btRec = document.getElementById('recolher');
   const aplicar = (rec) => {
@@ -173,6 +190,16 @@ function telaNovaSenha() {
   };
 }
 
+function quemEVoce(ops) {
+  return new Promise((ok) => {
+    document.getElementById('app').innerHTML = `<div class="login"><div class="card">
+      <h1 style="margin:0 0 4px">Quem é você?</h1>
+      <p class="muted peq" style="margin:0 0 14px">Este login é usado por mais de um operador. Escolha o seu para ver o seu dia e lançar no seu nome.</p>
+      <div class="exp-quem">${ops.map(o => `<button class="btn pri" data-op="${o.id}">${h(o.nome)}</button>`).join('')}</div></div></div>`;
+    document.querySelectorAll('[data-op]').forEach(b => { b.onclick = () => ok(b.dataset.op); });
+  });
+}
+
 let iniciado = false;
 async function iniciar() {
   if (iniciado) return;
@@ -188,6 +215,13 @@ async function iniciar() {
     return;
   }
   if (!exp) { iniciado = false; return telaSemAcesso(session.user.email); }
+  // e-mail usado por mais de um operador: pergunta quem é (e lembra neste aparelho)
+  const ops = exp.perfil === 'operador' ? (exp.operadores || []) : [];
+  if (ops.length > 1 && !ops.some(o => String(o.id) === operadorEscolhido())) {
+    const id = await quemEVoce(ops);
+    guardarOperador(id);
+    try { exp = await rpc(db, 'noite_encanto_exp_eu'); } catch (e) { iniciado = false; return toast(e.message, 'erro'); }
+  }
   Object.assign(ctx, { email: exp.email, nome: exp.nome, perfil: exp.perfil, exp });
   montarLayout();
   window.addEventListener('hashchange', navegar);

@@ -362,3 +362,9 @@ body.so-operador .exp-opbar{top:48px}
 .exp-prog .exp-bar{height:8px}
 .txt-ok{color:var(--ok);font-weight:600}
 .txt-alerta{color:var(--alerta);font-weight:600}
+
+/* Um login para mais de um operador */
+.exp-quem{display:grid;gap:10px}
+.exp-quem .btn{font-size:17px;padding:14px}
+.exp-ops{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;font-weight:500}
+.exp-ops label{display:flex;align-items:center;gap:6px;cursor:pointer}

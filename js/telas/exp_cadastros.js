@@ -65,7 +65,7 @@ export async function render(el, _preset, ativa) {
       <div class="card"><h2>Quem tem acesso</h2>
         <div class="tabela-wrap"><table><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Operador</th><th>Situação</th><th></th></tr></thead><tbody>
           ${acessos.map(x => `<tr><td>${h(x.email)}</td><td>${h(x.nome || '')}</td><td>${x.perfil === 'gerente' ? 'Gerência' : 'Operador'}</td>
-            <td>${h(nomeOp[x.operador_id] || '')}</td><td>${x.ativo ? '<span class="chip ok">ativo</span>' : '<span class="chip">bloqueado</span>'}</td>
+            <td>${h((x.operadores || (x.operador_id ? [x.operador_id] : [])).map(i => nomeOp[i] || '').filter(Boolean).join(' e '))}</td><td>${x.ativo ? '<span class="chip ok">ativo</span>' : '<span class="chip">bloqueado</span>'}</td>
             <td class="n"><button class="btn peq" data-editar="${h(x.email)}">Editar</button></td></tr>`).join('')
             || '<tr><td colspan="6" class="muted">Ninguém liberado ainda (os administradores da plataforma já entram como gerência).</td></tr>'}
         </tbody></table></div>
@@ -73,14 +73,15 @@ export async function render(el, _preset, ativa) {
           <label class="campo">E-mail<input name="email" type="email" required></label>
           <label class="campo">Nome<input name="nome" maxlength="60"></label>
           <label class="campo" style="max-width:170px">Perfil<select name="perfil"><option value="operador">Operador</option><option value="gerente">Gerência</option></select></label>
-          <label class="campo" style="max-width:170px">É o operador<select name="operador">${cfg.operadores.filter(o => o.ativo).map(o => `<option value="${o.id}">${h(o.nome)}</option>`).join('')}</select></label>
+          <div class="campo" data-ops style="max-width:260px">Operador(es) deste e-mail
+            <div class="exp-ops">${cfg.operadores.filter(o => o.ativo).map(o => `<label><input type="checkbox" name="ops" value="${o.id}"> ${h(o.nome)}</label>`).join('')}</div></div>
           <label class="campo" style="max-width:120px;flex:none">Ativo<select name="ativo"><option value="1">Sim</option><option value="0">Não</option></select></label>
           <button class="btn pri">Liberar acesso</button></form>
         <p class="muted peq">A pessoa abre <b>${h(location.host)}</b>, toca em <b>Criar conta</b> com este mesmo e-mail e confirma pelo link recebido.
-          O operador vê só as próprias tarefas do dia. A gerência vê tudo e altera o cronograma.</p></div>`;
+          O operador vê só as próprias tarefas do dia. Marque mais de um operador quando o mesmo login for usado por mais de uma pessoa: o app pergunta “Quem é você?” ao entrar. A gerência vê tudo e altera o cronograma.</p></div>`;
 
     const fa = res.querySelector('#f-acesso');
-    const ajustar = () => { fa.operador.closest('label').hidden = fa.perfil.value !== 'operador'; };
+    const ajustar = () => { fa.querySelector('[data-ops]').hidden = fa.perfil.value !== 'operador'; };
     fa.perfil.onchange = ajustar; ajustar();
   }
 
@@ -114,7 +115,8 @@ export async function render(el, _preset, ativa) {
     if (b.dataset.editar) {
       const x = acessos.find(a => a.email === b.dataset.editar), f = res.querySelector('#f-acesso');
       f.email.value = x.email; f.nome.value = x.nome || ''; f.perfil.value = x.perfil; f.ativo.value = x.ativo ? '1' : '0';
-      if (x.operador_id) f.operador.value = x.operador_id;
+      const lista = (x.operadores || (x.operador_id ? [x.operador_id] : [])).map(String);
+      f.querySelectorAll('[name=ops]').forEach(c => { c.checked = lista.includes(c.value); });
       f.perfil.onchange(); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
     const tr = b.closest('tr'); if (!tr || !b.dataset.salvar) return;
@@ -136,7 +138,8 @@ export async function render(el, _preset, ativa) {
       enviar('noite_encanto_exp_setor_salvar', { p_jornada_fim: fim, p_almoco_ini: a1, p_almoco_fim: a2 }, 'Jornada salva.', bt);
     } else if (f.id === 'f-acesso') {
       enviar('noite_encanto_exp_acesso_salvar', { p_email: f.email.value, p_nome: f.nome.value, p_perfil: f.perfil.value,
-        p_operador: f.perfil.value === 'operador' ? +f.operador.value : null, p_ativo: f.ativo.value === '1' }, 'Acesso salvo.', bt);
+        p_operador: null, p_ativo: f.ativo.value === '1',
+        p_operadores: f.perfil.value === 'operador' ? [...f.querySelectorAll('[name=ops]:checked')].map(c => +c.value) : null }, 'Acesso salvo.', bt);
     }
   });
 
