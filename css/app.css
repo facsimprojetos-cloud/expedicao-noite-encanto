@@ -277,8 +277,10 @@ tbody tr{cursor:pointer} tbody tr:hover td{background:#faf5ff}
 .exp-oc-cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.exp-oc-cab h2{margin:0}
 .exp-gauge{position:relative;height:18px;background:#e5e7eb;border-radius:5px;margin:12px 0 22px}
 .exp-gauge b{position:absolute;inset:0 auto 0 0;background:var(--pri);border-radius:5px}
-.exp-gauge u{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--erro)}
-.exp-gauge u span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.72rem;font-weight:800;color:var(--erro);white-space:nowrap;margin-top:2px}
+.exp-gauge u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#6b7280;margin-left:-1px}
+.exp-gauge u span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:.7rem;font-weight:700;color:#6b7280;white-space:nowrap;margin-top:2px}
+.exp-gauge u.m100{width:3px;background:var(--texto, #1f2937)}
+.exp-gauge u.m100 span{color:var(--texto, #1f2937);font-weight:800}
 .exp-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--linha);margin-top:10px;padding-top:10px;font-size:.78rem;color:var(--sub)}
 .exp-kv b{display:block;font-size:1.3rem;color:var(--texto)}
 .exp-duas{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));margin-top:12px}

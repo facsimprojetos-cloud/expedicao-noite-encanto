@@ -75,9 +75,10 @@ export function quantidades(L, atv) {
   return q;
 }
 
+// marcadores fixos em 80%, 90% e 100% (a meta não aparece como risco, para não parecer que basta chegar nela)
 export const medidor = (pct, meta, max = 120) => `<div class="exp-gauge">
   <b class="${pct >= meta ? 'bate' : ''}" style="width:${Math.min(100, pct / max * 100)}%"></b>
-  <u style="left:${Math.min(100, meta / max * 100)}%"><span>meta ${meta}%</span></u></div>`;
+  ${[80, 90, 100].map(v => `<u class="m${v}" style="left:${v / max * 100}%"><span>${v}%</span></u>`).join('')}</div>`;
 
 export const CORES = ['var(--pri)', '#a78bfa', '#0891b2', '#d97706', '#db2777', '#059669'];
 

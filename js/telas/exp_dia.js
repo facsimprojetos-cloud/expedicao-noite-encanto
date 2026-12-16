@@ -38,7 +38,9 @@ export async function render(el, _preset, ativa) {
     const porItem = Object.fromEntries(C.L.filter(l => l.item_id).map(l => [l.item_id, l]));
     const blocos = cfg.horarios.map(H => ({ H, itens: H.itens.filter(i => i.operadores.includes(opSel) && M.atv[i.atividade_id]) })).filter(b => b.itens.length);
     const fin = dia.finalizado;
-    const editar = !fin && (ger || dataSel === cfg.hoje);
+    const finOp = (dia.finalizados_op || []).find(f => f.operador_id === opSel);
+    // operador que já finalizou o próprio dia não lança mais; a gerência ainda pode corrigir
+    const editar = !fin && (ger || (dataSel === cfg.hoje && !finOp));
     const ativos = cfg.operadores.filter(o => o.ativo);
 
     res.innerHTML = `
@@ -49,6 +51,8 @@ export async function render(el, _preset, ativa) {
           <span class="exp-big">${C.pct}%</span><span class="muted peq">meta ${op.meta_pct}%</span></div>
       </div>
       ${fin ? `<div class="ok-box"><b>Dia finalizado</b> por ${h(fin.por || '')} em ${h(dataHora(fin.em))}. Os lançamentos estão guardados no histórico${ger ? ' — para corrigir, reabra o dia no final da tela' : ''}.</div>`
+            : finOp ? `<div class="ok-box"><b>✅ ${ger ? h(op.nome) + ' finalizou o dia' : 'Você finalizou o seu dia'}</b> em ${h(dataHora(finOp.em))}${finOp.por && ger ? ' (' + h(finOp.por) + ')' : ''}.
+                ${ger ? `<button class="btn peq" id="exp-reabrir-op" style="margin-left:8px">Reabrir o dia de ${h(op.nome)}</button>` : 'Para corrigir algo, peça para a gerência reabrir.'}</div>`
             : editar ? '' : '<div class="aviso-box">Dias anteriores só podem ser alterados pela gerência.</div>'}
       ${blocos.length ? '' : '<div class="card vazio">Nenhuma atividade atribuída a este operador. A gerência marca as atividades em “Montar cronograma”.</div>'}
       ${blocos.map(({ H, itens }) => {
@@ -70,7 +74,40 @@ export async function render(el, _preset, ativa) {
             </div>
           </div></section>`;
       }).join('')}
+      ${!ger && !fin && !finOp && dataSel === cfg.hoje && blocos.length ? `<div class="card exp-fim"><div><h2>Finalizar o meu dia</h2>
+        <p class="muted peq">Confira se todas as tarefas estão marcadas. Depois de finalizar você não lança mais hoje.</p></div>
+        <button class="btn pri" id="exp-fin-op">✅ Finalizar o meu dia</button></div>` : ''}
       ${ger ? rodape(fin) : ''}`;
+  }
+
+  // operador finaliza o próprio dia
+  function finalizarMeuDia() {
+    const M = mapa(cfg), op = M.op[opSel], c = calcDia(dia, opSel, minutosDoDia(cfg, dataSel));
+    const previstas = cfg.horarios.reduce((n, H) => n + H.itens.filter(i => i.operadores.includes(opSel) && M.atv[i.atividade_id]).length, 0);
+    const sem = Math.max(0, previstas - c.ok - c.pend);
+    const fechar = modal({ titulo: `Finalizar o dia de ${op.nome}`, corpo: `<form id="f-finop">
+      <div class="exp-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">
+        <div class="card"><small class="muted">Produtividade</small><div class="exp-big">${c.pct}%</div></div>
+        <div class="card"><small class="muted">Realizadas</small><div class="exp-big">${c.ok}</div></div>
+        <div class="card"><small class="muted">Pendentes</small><div class="exp-big">${c.pend}</div></div>
+        <div class="card"><small class="muted">Sem marcar</small><div class="exp-big ${sem ? 'txt-erro' : ''}">${sem}</div></div></div>
+      ${sem ? `<div class="aviso-box">Ainda tem <b>${sem}</b> tarefa(s) sem marcar como Realizada ou Pendente.</div>` : ''}
+      <p class="peq">Depois de finalizar, <b>você não consegue mais lançar nem registrar pausas hoje</b>. Se precisar corrigir, a gerência reabre.</p>
+      <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn" data-cancelar>Voltar</button><button class="btn pri">Finalizar o meu dia</button></div></form>` });
+    const f = document.getElementById('f-finop');
+    f.querySelector('[data-cancelar]').onclick = fechar;
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const bt = f.querySelector('.pri'); bt.disabled = true;
+      try {
+        await fila;
+        const r = await rpc(db, 'noite_encanto_exp_finalizar_meu_dia', { p_data: dataSel });
+        fechar();
+        toast(r.dia_fechado ? 'Dia finalizado. Todos já finalizaram, e o dia foi guardado no histórico.'
+          : r.aguarda_gerencia ? 'Dia finalizado. Todos já finalizaram; falta a gerência confirmar a alteração do cronograma.'
+          : 'Seu dia foi finalizado. Bom descanso!', 'ok');
+        await carregar();
+      } catch (err) { toast(msgErro(err), 'erro'); bt.disabled = false; }
+    };
   }
 
   function rodape(fin) {
@@ -78,7 +115,10 @@ export async function render(el, _preset, ativa) {
       <p class="muted peq">${fin.alteracao === 'mantida' ? 'As alterações do cronograma foram mantidas como novo padrão.' : fin.alteracao === 'desfeita' ? 'As alterações do cronograma foram desfeitas; voltou o cronograma padrão.' : 'O cronograma não tinha alterações.'}</p></div>
       <button class="btn" id="exp-reabrir">Reabrir o dia</button></div>`;
     if (dataSel > cfg.hoje) return '';
+    const st = cfg.operadores.filter(o => o.ativo).map(o => { const f = (dia.finalizados_op || []).find(x => x.operador_id === o.id);
+      return `<span class="chip ${f ? 'ok' : ''}">${f ? '✅' : '⏳'} ${h(o.nome)}${f ? ' ' + h(dataHora(f.em).slice(-5)) : ''}</span>`; }).join(' ');
     return `<div class="card exp-fim"><div><h2>Finalizar o dia</h2>
+      <p class="peq" style="margin:4px 0">Operadores: ${st} <span class="muted">— quando todos finalizarem, o dia fecha sozinho.</span></p>
       <p class="muted peq">Guarda tudo o que foi lançado em ${h(fData(dataSel))} no histórico e trava o dia. No dia seguinte o formulário volta zerado para os operadores.
       ${cfg.padrao_alterado && dataSel === cfg.hoje ? '<br><b class="txt-erro">O cronograma foi alterado hoje</b> — ao finalizar você escolhe se a alteração continua nos próximos dias.' : ''}</p></div>
       <button class="btn pri" id="exp-finalizar">Finalizar o dia</button></div>`;
@@ -159,6 +199,14 @@ export async function render(el, _preset, ativa) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (b.id === 'exp-finalizar') return finalizar();
+    if (b.id === 'exp-fin-op') return finalizarMeuDia();
+    if (b.id === 'exp-reabrir-op') {
+      if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: reabrir'; b.classList.add('perigo'); return; }
+      b.disabled = true;
+      try { await rpc(db, 'noite_encanto_exp_reabrir_meu_dia', { p_data: dataSel, p_operador: opSel }); toast('Dia do operador reaberto: ele pode lançar de novo.', 'ok'); await carregar(); }
+      catch (err) { toast(msgErro(err), 'erro'); b.disabled = false; }
+      return;
+    }
     if (b.id === 'exp-reabrir') {
       if (b.dataset.conf !== '1') { b.dataset.conf = '1'; b.textContent = 'Confirmar: reabrir o dia'; b.classList.add('perigo'); return; }
       b.disabled = true;
