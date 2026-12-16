@@ -2,7 +2,7 @@
 // A gerência usa a mesma tela para ver (e corrigir) o dia de qualquer operador e de outras datas.
 import { db, ctx } from '../app.js';
 import { h, num, toast, rpc, msgErro, modal, data as fData, dataHora } from '../util.js';
-import { MOTIVOS, hojeSP, mapa, padrao, calcDia, minutosDoDia, carregando, caixaErro } from '../exp.js';
+import { MOTIVOS, hojeSP, mapa, padrao, calcDia, minutosDoDia, medidor, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
   const ger = ctx.exp.perfil === 'gerente';
@@ -48,8 +48,9 @@ export async function render(el, _preset, ativa) {
         ${ger ? `<div class="abas" style="margin:0">${ativos.map(o => `<button data-op="${o.id}" class="${o.id === opSel ? 'ativo' : ''}">${h(o.nome)}</button>`).join('')}</div>`
               : `<div class="forte">${h(op.nome)}</div>`}
         <div class="exp-resumo"><span class="muted peq">${dataSel === cfg.hoje ? 'Produtividade hoje' : 'Produtividade em ' + h(fData(dataSel))}</span>
-          <span class="exp-big">${C.pct}%</span><span class="muted peq">meta ${op.meta_pct}%</span></div>
+          <span class="exp-big">${C.pct}%</span></div>
       </div>
+      <div class="card" style="padding:10px 16px 4px">${medidor(C.pct, op.meta_pct)}</div>
       ${fin ? `<div class="ok-box"><b>Dia finalizado</b> por ${h(fin.por || '')} em ${h(dataHora(fin.em))}. Os lançamentos estão guardados no histórico${ger ? ' — para corrigir, reabra o dia no final da tela' : ''}.</div>`
             : finOp ? `<div class="ok-box"><b>✅ ${ger ? h(op.nome) + ' finalizou o dia' : 'Você finalizou o seu dia'}</b> em ${h(dataHora(finOp.em))}${finOp.por && ger ? ' (' + h(finOp.por) + ')' : ''}.
                 ${ger ? `<button class="btn peq" id="exp-reabrir-op" style="margin-left:8px">Reabrir o dia de ${h(op.nome)}</button>` : 'Para corrigir algo, peça para a gerência reabrir.'}</div>`
@@ -69,7 +70,8 @@ export async function render(el, _preset, ativa) {
                 <button class="btn pri">Registrar</button><button type="button" class="btn" data-cp>Cancelar</button></form>` : ''}
             <div class="exp-bfoot">
               <div class="exp-meter">${!b ? '<span class="muted peq">não iniciado</span>' : b.pct == null ? '<span class="muted peq">horário todo em pausa</span>'
-                : `<div class="exp-bar"><b class="${b.pct >= op.meta_pct ? 'bate' : ''}" style="width:${Math.min(100, b.pct)}%"></b></div><b>${b.pct}%</b>`}</div>
+                : `<div class="exp-bar exp-bar-marcas"><b class="${b.pct >= op.meta_pct ? 'bate' : ''}" style="width:${Math.min(100, b.pct / 120 * 100)}%"></b>
+                    ${[80, 90, 100].map(v => `<span class="exp-m m${v}" style="left:${v / 120 * 100}%"></span>`).join('')}</div><b>${b.pct}%</b>`}</div>
               ${editar ? `<button class="btn peq" data-ap="${H.id}">+ Pausa / intercorrência</button>` : ''}
             </div>
           </div></section>`;
