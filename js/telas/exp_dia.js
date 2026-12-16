@@ -2,7 +2,7 @@
 // A gerência usa a mesma tela para ver (e corrigir) o dia de qualquer operador e de outras datas.
 import { db, ctx } from '../app.js';
 import { h, num, toast, rpc, msgErro, modal, data as fData, dataHora } from '../util.js';
-import { MOTIVOS, hojeSP, mapa, padrao, calcDia, carregando, caixaErro } from '../exp.js';
+import { MOTIVOS, hojeSP, mapa, padrao, calcDia, minutosDoDia, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
   const ger = ctx.exp.perfil === 'gerente';
@@ -34,7 +34,7 @@ export async function render(el, _preset, ativa) {
   function desenhar() {
     const M = mapa(cfg), op = M.op[opSel];
     if (!op) { res.innerHTML = `<div class="card vazio">${ger ? 'Cadastre um operador em Cadastros.' : 'Seu acesso não está ligado a um operador ativo. Fale com a gerência.'}</div>`; return; }
-    const C = calcDia(dia, opSel);
+    const C = calcDia(dia, opSel, minutosDoDia(cfg, dataSel));
     const porItem = Object.fromEntries(C.L.filter(l => l.item_id).map(l => [l.item_id, l]));
     const blocos = cfg.horarios.map(H => ({ H, itens: H.itens.filter(i => i.operadores.includes(opSel) && M.atv[i.atividade_id]) })).filter(b => b.itens.length);
     const fin = dia.finalizado;
@@ -88,7 +88,7 @@ export async function render(el, _preset, ativa) {
     const M = mapa(cfg), ops = cfg.operadores.filter(o => o.ativo || dia.lancamentos.some(l => l.operador_id === o.id));
     const perguntar = cfg.padrao_alterado && dataSel === cfg.hoje;
     const linhas = ops.map(o => {
-      const c = calcDia(dia, o.id);
+      const c = calcDia(dia, o.id, minutosDoDia(cfg, dataSel));
       const previstas = cfg.horarios.reduce((n, H) => n + H.itens.filter(i => i.operadores.includes(o.id) && M.atv[i.atividade_id]).length, 0);
       const sem = Math.max(0, previstas - c.ok - c.pend);
       return `<tr><td>${h(o.nome)}</td><td class="n"><b>${c.pct}%</b></td><td class="n">${c.ok}</td><td class="n">${c.pend}</td><td class="n">${sem}</td><td class="n">${c.pausaMin} min</td></tr>`;

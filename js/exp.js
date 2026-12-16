@@ -32,7 +32,16 @@ export const padrao = (a) => a.tipo === 'qtd'
 
 export const prodSeg = (l) => l.tipo === 'qtd' ? (l.quantidade || 0) * l.tempo_padrao_seg : (l.status === 'ok' ? l.tempo_padrao_seg : 0);
 
-export function calcDia(dia, opId) {
+// Minutos disponíveis do dia (Cadastros > Jornada), por dia da semana. null = usa a soma das janelas do cronograma.
+export function minutosDoDia(cfg, data) {
+  const s = cfg?.setor || {};
+  if (!s.minutos_desde || !data || data < s.minutos_desde) return null;
+  const [y, m, d] = data.split('-').map(Number);
+  const dow = new Date(y, m - 1, d).getDay() || 7; // 1 = segunda ... 7 = domingo
+  return Number((s.minutos_dia || {})[dow]) || null;
+}
+
+export function calcDia(dia, opId, minDia = null) {
   const L = dia.lancamentos.filter(l => l.operador_id === opId);
   const P = dia.pausas.filter(p => p.operador_id === opId);
   const pmH = {};
@@ -48,12 +57,14 @@ export function calcDia(dia, opId) {
     b.pct = b.disp ? Math.round(b.prod / 60 / b.disp * 100) : null;
     prod += b.prod; disp += b.disp;
   });
+  const pausaMin = P.reduce((s, p) => s + p.minutos, 0);
+  if (minDia && L.length) disp = Math.max(0, minDia - pausaMin);
   return {
     L, P, porHora: H,
     pct: disp ? Math.round(prod / 60 / disp * 100) : 0,
     prodMin: Math.round(prod / 60), dispMin: disp,
     ok: L.filter(l => l.status === 'ok').length, pend: L.filter(l => l.status === 'pend').length,
-    pausaMin: P.reduce((s, p) => s + p.minutos, 0),
+    pausaMin, minDia,
   };
 }
 

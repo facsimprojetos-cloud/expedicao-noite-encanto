@@ -1,6 +1,6 @@
 // Expedição — cadastros da gerência: operadores e metas, atividades e tempos padrão, jornada e quem tem acesso.
 import { db, ctx } from '../app.js';
-import { h, toast, rpc, msgErro } from '../util.js';
+import { h, toast, rpc, msgErro, data as fData } from '../util.js';
 import { padrao, hhmm, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
@@ -61,7 +61,14 @@ export async function render(el, _preset, ativa) {
           <label class="campo" style="max-width:150px">Início do almoço<input name="a1" value="${h(s.almoco_ini)}" inputmode="numeric" maxlength="5"></label>
           <label class="campo" style="max-width:150px">Fim do almoço<input name="a2" value="${h(s.almoco_fim)}" inputmode="numeric" maxlength="5"></label>
           <button class="btn pri">Salvar jornada</button></form>
-        <p class="muted peq">O fim do expediente fecha o último horário. O almoço é descontado do horário em que cai.</p></div>
+        <p class="muted peq">O fim do expediente fecha o último horário. O almoço é descontado do horário em que cai.</p>
+        <h3 style="margin-top:14px">Minutos disponíveis por dia (base da produtividade)</h3>
+        <form id="f-minutos" class="filtros" style="margin:0">
+          ${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((n, i) => `<label class="campo" style="max-width:86px">${n}<input name="d${i + 1}" inputmode="numeric" maxlength="4"
+            value="${h((s.minutos_dia || {})[i + 1] ?? '')}" placeholder="—"></label>`).join('')}
+          <button class="btn pri">Salvar minutos</button></form>
+        <p class="muted peq">Produtividade = minutos produzidos ÷ (minutos do dia − pausas). Dia em branco usa a soma dos horários do cronograma.
+          ${s.minutos_desde ? `Vale a partir de ${h(fData(s.minutos_desde))}; dias anteriores continuam como foram calculados.` : ''}</p></div>
 
       <div class="card"><h2>Quem tem acesso</h2>
         <div class="tabela-wrap"><table><thead><tr><th>E-mail</th><th>Nome</th><th>Perfil</th><th>Operador</th><th>Pode retornar pedido</th><th>Situação</th><th></th></tr></thead><tbody>
@@ -153,6 +160,10 @@ export async function render(el, _preset, ativa) {
       const fim = hhmm(f.fim.value), a1 = hhmm(f.a1.value), a2 = hhmm(f.a2.value);
       if (!fim || !a1 || !a2) return toast('Use o formato HH:MM nos três horários.', 'erro');
       enviar('noite_encanto_exp_setor_salvar', { p_jornada_fim: fim, p_almoco_ini: a1, p_almoco_fim: a2 }, 'Jornada salva.', bt);
+    } else if (f.id === 'f-minutos') {
+      const m = {};
+      for (let i = 1; i <= 7; i++) { const v = String(f['d' + i].value).trim(); if (v && !/^\d+$/.test(v)) return toast('Use só números nos minutos.', 'erro'); m[i] = v ? +v : 0; }
+      enviar('noite_encanto_exp_minutos_salvar', { p_minutos: m }, 'Minutos salvos. A produtividade já usa os novos valores.', bt);
     } else if (f.id === 'f-acesso') {
       enviar('noite_encanto_exp_acesso_salvar', { p_email: f.email.value, p_nome: f.nome.value, p_perfil: f.perfil.value,
         p_operador: null, p_ativo: f.ativo.value === '1',

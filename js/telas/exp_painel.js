@@ -2,7 +2,7 @@
 import { db } from '../app.js';
 import { h, num, rpc, msgErro, data as fData } from '../util.js';
 import { somaDias, ddmm } from '../matriz.js';
-import { hojeSP, mapa, calcDia, quantidades, medidor, CORES, carregando, caixaErro } from '../exp.js';
+import { hojeSP, mapa, calcDia, minutosDoDia, quantidades, medidor, CORES, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
   let dataSel = hojeSP(), timer = null;
@@ -38,7 +38,7 @@ export async function render(el, _preset, ativa) {
     const ops = cfg.operadores.filter(o => o.ativo || dia.lancamentos.some(l => l.operador_id === o.id));
     if (!ops.length) { res.innerHTML = '<div class="card vazio">Nenhum operador cadastrado.</div>'; return; }
     const cor = (o) => CORES[ops.indexOf(o) % CORES.length];
-    const C = Object.fromEntries(ops.map(o => [o.id, calcDia(dia, o.id)]));
+    const C = Object.fromEntries(ops.map(o => [o.id, calcDia(dia, o.id, minutosDoDia(cfg, dataSel))]));
     const rk = [...ops].sort((a, b) => C[b.id].pct - C[a.id].pct);
     const algum = ops.some(o => C[o.id].L.length);
     const titulo = !algum ? 'Nenhum lançamento neste dia ainda'
@@ -69,7 +69,7 @@ export async function render(el, _preset, ativa) {
         const c = C[o.id], q = Object.entries(quantidades(c.L, M.atv));
         return `<div class="card exp-oc">
           <div class="exp-oc-cab"><h2>${h(o.nome)}</h2><span class="exp-big">${c.pct}%</span></div>
-          <div class="muted peq">${num(c.prodMin)} min produzidos em ${num(c.dispMin)} min trabalhados</div>
+          <div class="muted peq">${num(c.prodMin)} min produzidos de ${num(c.dispMin)} min disponíveis${c.minDia && c.dispMin ? ` (${num(c.minDia)} do dia − ${num(c.pausaMin)} de pausa)` : ''}</div>
           ${medidor(c.pct, o.meta_pct)}
           <div class="peq">${c.ok} realizadas · <b class="${c.pend ? 'txt-erro' : ''}">${c.pend} pendentes</b> · ${c.pausaMin} min de pausa</div>
           ${q.length ? `<div class="exp-kv">${q.map(([u, n]) => `<div><b>${num(n)}</b>${h(u)}</div>`).join('')}</div>` : ''}
