@@ -30,6 +30,8 @@ export async function render(el, _preset, ativa) {
     desenhar();
   }
 
+  // editar lançamento já feito: só quem pode retornar pedido (com motivo). Apagar segue a regra de antes.
+  const podeEditar = () => podeLancar(arm.origem) && !!ctx.exp.pode_retornar;
   const podeMexer = (m) => podeLancar(arm.origem) && (ger || (m.operador_id === ctx.exp.operador_id && m.data_hora.slice(0, 10) >= somaDias(hoje, -1)));
 
   function desenhar() {
@@ -46,9 +48,9 @@ export async function render(el, _preset, ativa) {
         <td><span class="chip ${m.movimento === 'ENTRADA' ? 'info' : 'alerta'}">${m.movimento === 'ENTRADA' ? 'entrada' : 'saída'}</span></td>
         <td class="forte">${h(m.espaco)}</td><td>${h(m.cliente || '')}</td><td>${h(m.modelo || '')}</td>
         <td class="n">${m.pedido ? `<button class="lnk" data-hist="${m.pedido}" title="Histórico do pedido">${num(m.pedido)}</button>` : ''}</td><td class="peq">${grade(m)}</td><td class="n forte">${num(m.qtd)}</td>
-        <td class="n">${m.volume ?? ''}</td><td class="peq">${h(m.situacao || '')}</td><td class="peq">${h(m.responsavel || '')}</td>
-        <td class="n">${podeMexer(m) ? `<button class="btn peq" data-ed="${h(m.id)}">Alterar</button>
-          <button class="btn peq perigo" data-del="${h(m.id)}">${confirmar === m.id ? 'Confirmar' : 'Apagar'}</button>` : ''}</td></tr>`).join('')
+        <td class="n">${m.volume ?? ''}</td><td class="peq">${h(m.situacao || '')}${m.editado_em ? `<div><span class="chip alerta" title="${h('Editado em ' + dataHora(m.editado_em) + ' por ' + (m.editado_por || '') + ' — motivo: ' + (m.motivo_edicao || ''))}">✏️ editado</span></div>` : ''}</td><td class="peq">${h(m.responsavel || '')}</td>
+        <td class="n">${podeEditar() ? `<button class="btn peq" data-ed="${h(m.id)}">✏️ Editar</button>` : ''}
+          ${podeMexer(m) ? `<button class="btn peq perigo" data-del="${h(m.id)}">${confirmar === m.id ? 'Confirmar' : 'Apagar'}</button>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="12" class="muted">Nenhum lançamento.</td></tr>'}
       </tbody></table></div>`;
   }

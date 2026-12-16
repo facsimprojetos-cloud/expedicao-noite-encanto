@@ -48,6 +48,10 @@ export function abrirMovimento(base, contexto, aoSalvar) {
         ${ger ? `<label class="campo" style="max-width:240px">Responsável pela movimentação *<select name="operador_id" required><option value="">— escolha —</option>
           ${ops.map(o => `<option value="${o.id}" ${o.id === d.operador_id ? 'selected' : ''}>${h(o.nome)}</option>`).join('')}</select></label>` : ''}
       </div>
+      ${d.id ? `<div class="aviso-box" style="margin:6px 0">
+          <b>✏️ Editando um lançamento já feito</b> (${h(dataHora(d.data_hora))}).
+          ${d.editado_em ? `<div class="peq">Última edição: ${h(dataHora(d.editado_em))} por ${h(d.editado_por || '')} · motivo: ${h(d.motivo_edicao || '')}</div>` : ''}
+          <label class="campo" style="margin-top:6px">Motivo da edição *<input name="motivo_edicao" required maxlength="200" placeholder="Ex.: quantidade digitada errada"></label></div>` : ''}
       <input type="hidden" name="previsao" value="${h(d.previsao || '')}">
       <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn" data-cancelar>Cancelar</button>
         <button class="btn pri" id="mov-salvar">Salvar ${d.movimento === 'SAÍDA' ? 'saída' : 'entrada'}</button></div>
@@ -93,6 +97,7 @@ export function abrirMovimento(base, contexto, aoSalvar) {
     if (!total()) return toast('Informe a quantidade de pelo menos um tamanho.', 'erro');
     if (!f.espaco.value) return toast('Escolha o box.', 'erro');
     if (f.operador_id && !f.operador_id.value) return toast('Escolha o responsável pela movimentação.', 'erro');
+    if (f.motivo_edicao && !f.motivo_edicao.value.trim()) { toast('Informe o motivo da edição.', 'erro'); return f.motivo_edicao.focus(); }
     const bt = f.querySelector('#mov-salvar'); bt.disabled = true;
     const dados = Object.fromEntries(new FormData(f));
     dados.movimento = mov;
@@ -206,6 +211,8 @@ export async function abrirHistorico(pedido) {
       if (l.acao === 'alterado') det = CAMPOS.filter(([k]) => String(l.antes?.[k] ?? '') !== String(l.depois?.[k] ?? ''))
         .map(([k, n]) => `${n}: <s>${h(l.antes?.[k] ?? '—')}</s> → <b>${h(l.depois?.[k] ?? '—')}</b>`).join(' · ');
       else det = resumo(l.acao === 'apagado' ? l.antes : l.depois);
+      if (l.acao === 'alterado' && l.depois?.editado_em && l.depois.editado_em !== l.antes?.editado_em)
+        det += `<div>✏️ <b>Edição</b> em ${h(dataHora(l.depois.editado_em))} · motivo: <b>${h(l.depois.motivo_edicao || '')}</b></div>`;
       return `<li><span class="muted peq">${h(dataHora(l.em))}</span> <b>${h(l.nome || l.feito_por)}</b>
         <span class="chip ${l.acao === 'apagado' ? 'erro' : l.acao === 'alterado' ? 'alerta' : 'info'}">${l.acao}</span><div class="peq">${det}</div></li>`; }).join('')}</ul>`
       : '<p class="muted peq">Nenhuma alteração registrada. O registro vale para tudo o que for lançado, alterado ou apagado a partir de 11/12/2026.</p>'}`;
