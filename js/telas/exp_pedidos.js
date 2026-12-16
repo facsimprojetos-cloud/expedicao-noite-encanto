@@ -6,7 +6,7 @@ import { hojeSP, carregando, caixaErro } from '../exp.js';
 import { podeLancar, abrirMovimento, avisoOrigem, abrirHistorico } from '../armazem.js';
 
 export async function render(el, _preset, ativa) {
-  let lista = [], arm = null, cfg = null, status = null, busca = '', filtro = 'todos', atualizando = false;
+  let lista = [], arm = null, cfg = null, status = null, busca = '', buscaTxt = '', filtro = 'todos', atualizando = false;
   el.innerHTML = `<div id="ped">
     <div class="cab"><div><h1>Pedidos a separar</h1><p>Pedidos ainda não liberados (sem estar completo, embalado e entregue), por previsão de entrega</p></div></div>
     <div id="res">${carregando}</div></div>`;
@@ -31,14 +31,15 @@ export async function render(el, _preset, ativa) {
         Embalado e entrega são marcados lá.</div></div>
         <button class="btn pri" id="atualizar" ${atualizando ? 'disabled' : ''}>${atualizando ? 'Atualizando… (uns 15 segundos)' : '🔄 Atualizar pedidos agora'}</button></div>
       <div class="filtros" style="margin-bottom:10px">
-        <label class="campo" style="max-width:340px">Buscar<input id="busca" value="${h(busca)}" placeholder="cliente, modelo, pedido ou destino"></label>
+        <label class="campo" style="max-width:340px">Buscar<input id="busca" value="${h(buscaTxt)}" placeholder="cliente, modelo, pedido ou destino"></label>
         <div class="abas" style="margin:0">${[['todos', `Todos (${lista.length})`], ['atrasados', `Previsão vencida (${atras})`], ['armazem', 'Com peças no armazém'], ['sem', 'Sem nenhuma entrada']]
           .map(([k, n]) => `<button data-f="${k}" class="${filtro === k ? 'ativo' : ''}">${n}</button>`).join('')}</div>
       </div>
       <div class="tabela-wrap"><table class="exp-ped"><thead><tr><th>Previsão</th><th class="n">Pedido</th><th>Cliente</th><th>Modelo</th>
         <th class="n">Qtd</th><th class="n">Entrou</th><th class="n">No armazém</th><th>Situação</th><th></th></tr></thead><tbody>
       ${filtrados.slice(0, 400).map(p => { const pct = p.qtd ? Math.min(100, Math.round(p.entradas / p.qtd * 100)) : 0;
-        return `<tr class="${p.entrega ? 'exp-entregue' : ''}">
+        const completo = p.situacao === 'COMPLETO' || (p.qtd > 0 && p.entradas >= p.qtd);
+        return `<tr class="${p.entrega ? 'exp-entregue' : completo ? 'exp-completo' : ''}">
         <td class="${p.previsao < hoje ? 'txt-erro forte' : ''}">${h(fData(p.previsao))}</td>
         <td class="n">${num(p.pedido)}</td>
         <td>${h(p.cliente)}${p.localizacao && p.localizacao.replace(/[\s\-/]/g, '') ? `<div class="muted peq">${h(p.localizacao)}</div>` : ''}</td>
@@ -54,7 +55,7 @@ export async function render(el, _preset, ativa) {
       </tbody></table></div>
       ${filtrados.length > 400 ? '<p class="muted peq">Mostrando os 400 primeiros. Use a busca para achar os outros.</p>' : ''}`;
     const inp = res.querySelector('#busca');
-    inp.oninput = () => { busca = inp.value.trim().toLowerCase(); const pos = inp.selectionStart; desenhar(); const n = res.querySelector('#busca'); n.focus(); n.setSelectionRange(pos, pos); };
+    inp.oninput = () => { buscaTxt = inp.value; busca = inp.value.trim().toLowerCase(); const pos = inp.selectionStart; desenhar(); const n = res.querySelector('#busca'); n.focus(); n.setSelectionRange(pos, pos); };
   }
 
   el.querySelector('#ped').addEventListener('click', (e) => {

@@ -375,3 +375,8 @@ body.so-operador .exp-opbar{top:48px}
 tr.exp-entregue td{background:#e4d4ff}
 tr.exp-entregue td:first-child{box-shadow:inset 4px 0 0 #7c3aed}
 tr.exp-entregue:hover td{background:#d8c2ff}
+/* Completo e ainda sem data de entrega: verde */
+.exp-saldo.exp-completo{background:#d3f5de;border-color:#6ee7a0;box-shadow:inset 4px 0 0 #16a34a}
+tr.exp-completo td{background:#d3f5de}
+tr.exp-completo td:first-child{box-shadow:inset 4px 0 0 #16a34a}
+tr.exp-completo:hover td{background:#c2efd2}
