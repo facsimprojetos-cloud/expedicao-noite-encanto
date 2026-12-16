@@ -34,6 +34,7 @@ const ROTAS = [
   { grupo: 'Produtividade' },
   { hash: '#/painel', nome: 'Painel', ico: '📊', modulo: 'exp_painel', gerente: true },
   { hash: '#/dia', nome: 'Cronograma do dia', nomeOperador: 'Meu dia', ico: '✅', modulo: 'exp_dia' },
+  { hash: '#/minha', nome: 'Produtividade por operador', nomeOperador: 'Minha produtividade', ico: '📈', modulo: 'exp_minha' },
   { hash: '#/historico', nome: 'Histórico', ico: '📚', modulo: 'exp_historico', gerente: true },
   { grupo: 'Armazém' },
   { hash: '#/armazem', nome: 'Armazém', ico: '📦', modulo: 'exp_armazem', preset: 'armazem' },

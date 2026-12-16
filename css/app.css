@@ -388,3 +388,16 @@ tr.exp-completo:hover td{background:#c2efd2}
 .exp-btn-comp{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
 .exp-btn-num{font-size:12px;font-weight:600;opacity:.85}
 .exp-bar-marcas{position:relative;overflow:visible}
+
+/* Minha produtividade */
+.exp-kpis-mp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
+.exp-kpis-mp .card{margin:0}
+.exp-mp-graf{position:relative;height:200px;display:flex;align-items:flex-end;gap:6px;margin-top:12px;border-bottom:1px solid #e5e7eb}
+.exp-mp-col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;position:relative;z-index:1}
+.exp-mp-col s{display:block;width:70%;max-width:38px;background:var(--pri);border-radius:5px 5px 0 0;position:relative;text-decoration:none;min-height:2px}
+.exp-mp-col s.bate{background:var(--ok)}
+.exp-mp-col s em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:.68rem;font-style:normal;font-weight:700;white-space:nowrap;margin-bottom:2px}
+.exp-mp-rot{display:flex;gap:6px;margin-top:4px}
+.exp-mp-rot span{flex:1 1 0;min-width:0;overflow:hidden;text-align:center;font-size:.68rem;color:var(--sub);line-height:1.2}
+.exp-mp-col{min-width:0}
+@media (max-width:600px){.exp-mp-graf,.exp-mp-rot{gap:2px}.exp-mp-col s em{font-size:.6rem}.exp-mp-rot span{font-size:.6rem}}
