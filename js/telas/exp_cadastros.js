@@ -1,6 +1,6 @@
 // Expedição — cadastros da gerência: operadores e metas, atividades e tempos padrão, jornada e quem tem acesso.
 import { db, ctx } from '../app.js';
-import { h, toast, rpc, msgErro, data as fData } from '../util.js';
+import { h, toast, rpc, msgErro, modal, dataHora, data as fData } from '../util.js';
 import { padrao, hhmm, carregando, caixaErro } from '../exp.js';
 
 export async function render(el, _preset, ativa) {
@@ -34,12 +34,18 @@ export async function render(el, _preset, ativa) {
         <p class="muted peq">Operador desativado sai do cronograma, mas o histórico dele continua. O PIN só é pedido quando um login é usado por mais de um operador; se alguém esquecer, use “PIN → 1234”. Um operador novo entra no cronograma quando você marca o nome dele em “Montar cronograma”.</p></div>
 
       <div class="card"><h2>Atividades e tempo padrão</h2>
-        <div class="tabela-wrap"><table class="exp-form"><thead><tr><th>Atividade</th><th>Como mede</th><th>Unidade</th><th>Tempo padrão (s)</th><th>Ativa</th><th>Equivale</th><th></th></tr></thead><tbody>
-        ${cfg.atividades.map(a => linhaAtv(a)).join('')}
-        ${linhaAtv({ id: '', nome: '', tipo: 'qtd', unidade: '', tempo_padrao_seg: '', ativo: true })}
+        <div class="acoes" style="margin-bottom:8px"><button class="btn pri" data-atv="novo">＋ Nova atividade</button></div>
+        <div class="tabela-wrap"><table><thead><tr><th>Atividade</th><th>Como mede</th><th>Tempo padrão</th><th>Última mudança do tempo</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${cfg.atividades.map(a => `<tr class="${a.ativo ? '' : 'muted'}">
+          <td class="forte">${h(a.nome)}${a.fonte ? ' <span class="chip info" title="Quantidade preenchida sozinha pelas entradas do Armazém">automática</span>' : ''}</td>
+          <td>${a.tipo === 'qtd' ? 'Por quantidade' + (a.unidade ? ` (${h(a.unidade)})` : '') : 'Tempo fixo'}</td>
+          <td><b>${h(padrao(a))}</b> <span class="muted peq">(${a.tempo_padrao_seg} s)</span></td>
+          <td class="peq">${a.tempo_alterado_em ? `${h(dataHora(a.tempo_alterado_em))} · ${h(a.tempo_alterado_por || '')}${a.tempo_anterior_seg ? ` · antes ${a.tempo_anterior_seg} s` : ''}` : '<span class="muted">—</span>'}</td>
+          <td>${a.ativo ? 'ativa' : 'desativada'}</td>
+          <td class="n"><button class="btn peq" data-atv="${a.id}">✏️ Editar</button></td></tr>`).join('')}
         </tbody></table></div>
         <p class="muted peq">Por quantidade: o tempo vale para cada unidade (ex.: 13 s por peça). Tempo fixo: o tempo da tarefa inteira (ex.: 2700 s = 45 min).
-          Mudar um tempo padrão vale dali para frente; os dias já lançados guardam o tempo da época.</p></div>
+          Mudar um tempo padrão vale do próximo lançamento em diante (os dias anteriores guardam o tempo da época); ao editar, dá para aplicar também ao que já foi lançado hoje.</p></div>
 
       <div class="card"><h2>Armazém: onde são lançadas as entradas e saídas</h2>
         ${(() => {
@@ -96,14 +102,45 @@ export async function render(el, _preset, ativa) {
     fa.perfil.onchange = ajustar; ajustar();
   }
 
-  const linhaAtv = (a) => `<tr data-linha="atv" data-id="${a.id}">
-    <td><input class="inp" name="nome" value="${h(a.nome)}" maxlength="120" placeholder="Nova atividade" style="min-width:220px"></td>
-    <td><select class="inp" name="tipo"><option value="qtd" ${a.tipo === 'qtd' ? 'selected' : ''}>Por quantidade</option><option value="fixo" ${a.tipo === 'fixo' ? 'selected' : ''}>Tempo fixo</option></select></td>
-    <td><input class="inp" name="unidade" value="${h(a.unidade || '')}" maxlength="20" placeholder="peças" style="max-width:110px"></td>
-    <td><input class="inp num" name="seg" inputmode="numeric" value="${a.tempo_padrao_seg}"></td>
-    <td><input type="checkbox" name="ativo" ${a.ativo ? 'checked' : ''} aria-label="Ativa"></td>
-    <td class="muted peq">${a.id ? h(padrao(a)) : ''}</td>
-    <td class="n"><button class="btn peq ${a.id ? '' : 'pri'}" data-salvar="atv">${a.id ? 'Salvar' : 'Adicionar'}</button></td></tr>`;
+
+  // formulário de atividade (nova ou editar)
+  function editarAtividade(a) {
+    const novo = !a; a = a || { nome: '', tipo: 'qtd', unidade: 'peças', tempo_padrao_seg: '', ativo: true };
+    const fechar = modal({ titulo: novo ? 'Nova atividade' : 'Editar atividade', corpo: `<form id="f-atv">
+      <label class="campo">Nome da atividade *<input name="nome" required maxlength="120" value="${h(a.nome)}"></label>
+      <div class="exp-movlinha">
+        <label class="campo">Como mede<select name="tipo"><option value="qtd" ${a.tipo === 'qtd' ? 'selected' : ''}>Por quantidade (tempo por unidade)</option>
+          <option value="fixo" ${a.tipo === 'fixo' ? 'selected' : ''}>Tempo fixo (tarefa inteira)</option></select></label>
+        <label class="campo" data-unid>Unidade<input name="unidade" maxlength="20" value="${h(a.unidade || '')}" placeholder="peças, lotes, caixas"></label>
+      </div>
+      <label class="campo" style="max-width:260px">Tempo padrão (segundos) *<input name="seg" required inputmode="numeric" value="${h(a.tempo_padrao_seg)}"></label>
+      <p class="peq" style="margin:4px 0 8px">Equivale a: <b id="atv-eq">—</b></p>
+      ${!novo && a.tempo_alterado_em ? `<p class="muted peq">Última mudança do tempo: ${h(dataHora(a.tempo_alterado_em))} por ${h(a.tempo_alterado_por || '')}${a.tempo_anterior_seg ? ` (antes ${a.tempo_anterior_seg} s)` : ''}.</p>` : ''}
+      ${novo ? '' : `<label class="peq" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0" data-hoje hidden>
+        <input type="checkbox" name="hoje"> <span>Aplicar o tempo novo também ao que já foi lançado <b>hoje</b> (se o dia ainda não foi finalizado). Sem marcar, vale do próximo lançamento em diante.</span></label>`}
+      <label class="peq" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" name="ativo" ${a.ativo ? 'checked' : ''}> Atividade ativa</label>
+      <div class="acoes" style="justify-content:flex-end"><button type="button" class="btn" data-cancelar>Cancelar</button><button class="btn pri">${novo ? 'Cadastrar' : 'Salvar'}</button></div>
+    </form>` });
+    const f = document.getElementById('f-atv');
+    const atualizar = () => {
+      f.querySelector('[data-unid]').hidden = f.tipo.value !== 'qtd';
+      const seg = parseInt(f.seg.value, 10);
+      f.querySelector('#atv-eq').textContent = seg > 0 ? padrao({ tipo: f.tipo.value, unidade: f.unidade.value || 'unidade', tempo_padrao_seg: seg }) : '—';
+      const hj = f.querySelector('[data-hoje]'); if (hj) hj.hidden = !(seg > 0 && seg !== a.tempo_padrao_seg);
+    };
+    f.addEventListener('input', atualizar); atualizar();
+    f.querySelector('[data-cancelar]').onclick = fechar;
+    f.onsubmit = async (e) => {
+      e.preventDefault(); const bt = f.querySelector('.pri'); bt.disabled = true;
+      try {
+        const r = await rpc(db, 'noite_encanto_exp_atividade_salvar', { p_id: novo ? null : a.id, p_nome: f.nome.value, p_tipo: f.tipo.value,
+          p_unidade: f.unidade.value, p_tempo_seg: parseInt(f.seg.value, 10), p_ativo: f.ativo.checked, p_aplicar_hoje: !!(f.hoje && f.hoje.checked) });
+        toast(novo ? 'Atividade cadastrada. Ela já aparece em “Montar cronograma”.'
+          : 'Atividade salva.' + (r.hoje_atualizados ? ` O tempo novo foi aplicado a ${r.hoje_atualizados} lançamento(s) de hoje.` : ''), 'ok');
+        fechar(); carregar();
+      } catch (err) { toast(msgErro(err), 'erro'); bt.disabled = false; }
+    };
+  }
 
   async function enviar(fn, params, msg, botao) {
     if (botao) botao.disabled = true;
@@ -130,6 +167,7 @@ export async function render(el, _preset, ativa) {
         planilha: 'O app volta a só receber os lançamentos do AppSheet.' }[v], b);
       return;
     }
+    if (b.dataset.atv) { editarAtividade(b.dataset.atv === 'novo' ? null : cfg.atividades.find(a => String(a.id) === b.dataset.atv)); return; }
     if (b.dataset.editar) {
       const x = acessos.find(a => a.email === b.dataset.editar), f = res.querySelector('#f-acesso');
       f.email.value = x.email; f.nome.value = x.nome || ''; f.perfil.value = x.perfil; f.ativo.value = x.ativo ? '1' : '0';
