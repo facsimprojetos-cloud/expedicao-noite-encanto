@@ -88,7 +88,12 @@ export async function render(el, modo, ativa) {
       ${logistica ? '' : `<div class="exp-boxes">${dados.espacos.map(e => `<button class="exp-boxchip ${e.saldo > 0 ? 'cheio' : ''} ${boxSel === e.nome ? 'sel' : ''}" data-box="${h(e.nome)}">
           <b>${h(e.nome)}</b><small>${e.saldo > 0 ? num(e.saldo) : 'vazio'}</small></button>`).join('')}</div>`}
       <div class="filtros" style="margin:10px 0"><label class="campo" style="max-width:360px">Buscar<input id="busca" value="${h(buscaTxt)}" placeholder="cliente, modelo, pedido ou box"></label>
-        <button class="btn ${soCompletos ? 'pri' : ''}" data-completos>✅ Só completos${soCompletos ? ` (${dados.saldos.filter(filtrar).length})` : ''}</button>
+        ${(() => { // total de peças completas guardadas (respeita o box escolhido e a busca)
+          const comp = dados.saldos.filter(x => ehCompleto(x) && (!boxSel || x.espaco === boxSel) && (!busca || [x.cliente, x.modelo, x.espaco, x.localizacao, String(x.pedido)]
+            .some(v => String(v || '').toLowerCase().includes(busca))));
+          const pecas = comp.reduce((t, x) => t + (x.saldo > 0 ? x.saldo : 0), 0);
+          return `<button class="btn ${soCompletos ? 'pri' : ''} exp-btn-comp" data-completos>✅ Só completos
+            <span class="exp-btn-num">${num(pecas)} peças · ${comp.length} pedido(s)</span></button>`; })()}
         ${boxSel ? `<button class="btn" data-box="">Mostrar todos os boxes</button>` : ''}</div>
       ${chaves.length ? chaves.map(g => { const it = grupos.get(g); const pecas = it.reduce((t, s) => t + s.saldo, 0); const vol = it.reduce((t, s) => t + (s.volume || 0), 0);
         return `<section class="exp-grupo"><h2>${logistica ? '🚚 ' : '📦 '}${h(g)} <span class="muted peq">${num(pecas)} peças${logistica ? ` · ${num(vol)} volumes · ${it.length} pedido(s)` : ''}</span></h2>
