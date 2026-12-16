@@ -22,7 +22,8 @@ export async function render(el, _preset, ativa) {
   function desenhar() {
     const hoje = hojeSP();
     const filtrados = lista.filter(p => (!busca || [p.cliente, p.produto, String(p.pedido), p.localizacao].some(v => String(v || '').toLowerCase().includes(busca)))
-      && (filtro === 'todos' || (filtro === 'atrasados' && p.previsao < hoje) || (filtro === 'armazem' && p.no_armazem > 0) || (filtro === 'sem' && !p.entradas)));
+      && (filtro === 'todos' || (filtro === 'atrasados' && p.previsao < hoje) || (filtro === 'armazem' && p.no_armazem > 0) || (filtro === 'sem' && !p.entradas)
+      || (filtro === 'completos' && (p.situacao === 'COMPLETO' || (p.qtd > 0 && p.entradas >= p.qtd)))));
     const atras = lista.filter(p => p.previsao < hoje).length;
     res.innerHTML = `
       ${avisoOrigem(arm)}
@@ -32,7 +33,7 @@ export async function render(el, _preset, ativa) {
         <button class="btn pri" id="atualizar" ${atualizando ? 'disabled' : ''}>${atualizando ? 'Atualizando… (uns 15 segundos)' : '🔄 Atualizar pedidos agora'}</button></div>
       <div class="filtros" style="margin-bottom:10px">
         <label class="campo" style="max-width:340px">Buscar<input id="busca" value="${h(buscaTxt)}" placeholder="cliente, modelo, pedido ou destino"></label>
-        <div class="abas" style="margin:0">${[['todos', `Todos (${lista.length})`], ['atrasados', `Previsão vencida (${atras})`], ['armazem', 'Com peças no armazém'], ['sem', 'Sem nenhuma entrada']]
+        <div class="abas" style="margin:0">${[['todos', `Todos (${lista.length})`], ['atrasados', `Previsão vencida (${atras})`], ['armazem', 'Com peças no armazém'], ['sem', 'Sem nenhuma entrada'], ['completos', '✅ Completos']]
           .map(([k, n]) => `<button data-f="${k}" class="${filtro === k ? 'ativo' : ''}">${n}</button>`).join('')}</div>
       </div>
       <div class="tabela-wrap"><table class="exp-ped"><thead><tr><th>Previsão</th><th class="n">Pedido</th><th>Cliente</th><th>Modelo</th>

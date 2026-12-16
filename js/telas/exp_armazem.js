@@ -7,7 +7,7 @@ import { podeLancar, botaoPuxar, puxarAppSheet, enviarAoAppSheet, abrirMovimento
 
 export async function render(el, modo, ativa) {
   const logistica = modo === 'logistica';
-  let dados = null, cfg = null, boxSel = '', busca = '', buscaTxt = '';
+  let dados = null, cfg = null, boxSel = '', busca = '', buscaTxt = '', soCompletos = false;
   el.innerHTML = `<div id="arm">
     <div class="cab">
       <div><h1>${logistica ? 'Logística' : 'Armazém'}</h1>
@@ -27,7 +27,9 @@ export async function render(el, modo, ativa) {
   }
 
   const contexto = () => ({ espacos: dados.espacos.map(e => e.nome), operadores: cfg.operadores });
-  const filtrar = (s) => (!boxSel || s.espaco === boxSel) && (!busca || [s.cliente, s.modelo, s.espaco, s.localizacao, String(s.pedido)]
+  // completo = situação COMPLETO ou o que entrou já bate com a quantidade do pedido
+  const ehCompleto = (s) => s.situacao === 'COMPLETO' || (s.qtd_pedido > 0 && (s.entrou ?? s.saldo) >= s.qtd_pedido);
+  const filtrar = (s) => (!boxSel || s.espaco === boxSel) && (!soCompletos || ehCompleto(s)) && (!busca || [s.cliente, s.modelo, s.espaco, s.localizacao, String(s.pedido)]
     .some(v => String(v || '').toLowerCase().includes(busca)));
 
   function card(s) {
@@ -86,6 +88,7 @@ export async function render(el, modo, ativa) {
       ${logistica ? '' : `<div class="exp-boxes">${dados.espacos.map(e => `<button class="exp-boxchip ${e.saldo > 0 ? 'cheio' : ''} ${boxSel === e.nome ? 'sel' : ''}" data-box="${h(e.nome)}">
           <b>${h(e.nome)}</b><small>${e.saldo > 0 ? num(e.saldo) : 'vazio'}</small></button>`).join('')}</div>`}
       <div class="filtros" style="margin:10px 0"><label class="campo" style="max-width:360px">Buscar<input id="busca" value="${h(buscaTxt)}" placeholder="cliente, modelo, pedido ou box"></label>
+        <button class="btn ${soCompletos ? 'pri' : ''}" data-completos>✅ Só completos${soCompletos ? ` (${dados.saldos.filter(filtrar).length})` : ''}</button>
         ${boxSel ? `<button class="btn" data-box="">Mostrar todos os boxes</button>` : ''}</div>
       ${chaves.length ? chaves.map(g => { const it = grupos.get(g); const pecas = it.reduce((t, s) => t + s.saldo, 0); const vol = it.reduce((t, s) => t + (s.volume || 0), 0);
         return `<section class="exp-grupo"><h2>${logistica ? '🚚 ' : '📦 '}${h(g)} <span class="muted peq">${num(pecas)} peças${logistica ? ` · ${num(vol)} volumes · ${it.length} pedido(s)` : ''}</span></h2>
@@ -97,6 +100,7 @@ export async function render(el, modo, ativa) {
 
   el.querySelector('#arm').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !dados) return;
+    if (b.dataset.completos !== undefined) { soCompletos = !soCompletos; desenhar(); return; }
     if (b.dataset.box !== undefined) { boxSel = boxSel === b.dataset.box ? '' : b.dataset.box; desenhar(); return; }
     if (b.dataset.hist) { abrirHistorico(+b.dataset.hist); return; }
     if (b.dataset.puxar !== undefined) { puxarAppSheet(b, carregar); return; }
