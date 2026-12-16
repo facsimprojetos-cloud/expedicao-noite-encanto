@@ -59,7 +59,7 @@ export async function render(el, _preset, ativa) {
       if (l?.status === 'pend') pend.push([Hh.hora, o.nome, M.atv[it.atividade_id]?.nome || '']);
     })));
     const pausas = dia.pausas.slice().sort((a, b) => a.hora.localeCompare(b.hora));
-    const legenda = `<div class="legenda">${ops.map(o => `<span><i style="background:${cor(o)}"></i>${h(o.nome)}</span>`).join('')}<span><i style="background:var(--erro);width:3px"></i>meta ${metaMed}%</span></div>`;
+    const legenda = `<div class="legenda">${ops.map(o => `<span><i style="background:${cor(o)}"></i>${h(o.nome)}</span>`).join('')}<span><i style="background:#6b7280;width:2px"></i>marcas 80 · 90 · 100%</span></div>`;
 
     res.innerHTML = `
       ${naoFin.length ? `<div class="aviso-box">Dias ainda não finalizados: ${naoFin.map(d => h(fData(d))).join(', ')}. Veja em <a href="#/historico">Histórico</a>.</div>` : ''}
@@ -80,11 +80,11 @@ export async function render(el, _preset, ativa) {
         <div class="card"><h2>Produtividade por horário</h2>${legenda}
           ${horas.length ? horas.map(hr => `<div class="exp-hr"><span class="forte">${h(hr)}</span><div class="exp-hb">
             ${ops.map(o => { const b = C[o.id].porHora[hr]; return `<div><span class="exp-trilho"><s style="width:${b?.pct ? Math.min(100, b.pct / max * 100) : 0}%;background:${cor(o)}"></s>
-              <span class="exp-m" style="left:${Math.min(100, o.meta_pct / max * 100)}%"></span></span><span class="exp-v">${b?.pct == null ? '–' : b.pct + '%'}</span></div>`; }).join('')}
+              ${[80, 90, 100].map(v => `<span class="exp-m m${v}" style="left:${Math.min(100, v / max * 100)}%"></span>`).join('')}</span><span class="exp-v">${b?.pct == null ? '–' : b.pct + '%'}</span></div>`; }).join('')}
           </div></div>`).join('') : '<div class="vazio">Sem lançamentos neste dia.</div>'}
         </div>
         <div class="card"><h2>Últimos dias</h2>${legenda}
-          ${dias.length ? `<div class="exp-semana"><div class="exp-mline" style="bottom:${metaMed / max * 100}%"></div>
+          ${dias.length ? `<div class="exp-semana">${[80, 90, 100].map(v => `<div class="exp-mline m${v}" style="bottom:${v / max * 100}%"><span>${v}%</span></div>`).join('')}
             ${dias.map(d => `<div class="exp-wd">${ops.map(o => { const r = hist.find(x => x.data === d && x.operador_id === o.id);
               return r && r.pct != null ? `<s style="height:${Math.min(100, r.pct / max * 100)}%;background:${cor(o)}" title="${h(o.nome)} · ${r.pct}%"><em>${r.pct}</em></s>` : '<s style="height:0"></s>'; }).join('')}</div>`).join('')}</div>
             <div class="exp-wl">${dias.map(d => `<span>${d === cfg.hoje ? 'Hoje' : ddmm(d)}</span>`).join('')}</div>`

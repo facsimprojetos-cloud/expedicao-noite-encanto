@@ -288,15 +288,18 @@ tbody tr{cursor:pointer} tbody tr:hover td{background:#faf5ff}
 .exp-hb{display:grid;gap:3px}.exp-hb>div{display:flex;align-items:center;gap:8px}
 .exp-trilho{flex:1;position:relative;display:block;height:9px}
 .exp-trilho s{display:block;height:9px;border-radius:3px;text-decoration:none}
-.exp-m{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--erro)}
+.exp-m{position:absolute;top:-3px;bottom:-3px;width:2px;background:#9ca3af}
+.exp-m.m100{background:var(--texto, #1f2937)}
 .exp-v{width:44px;text-align:right;font-size:.8rem;font-weight:800}
 .exp-semana{display:flex;gap:clamp(4px,2vw,16px);align-items:flex-end;height:200px;border-bottom:2px solid var(--texto);position:relative;margin-top:22px}
 .exp-wd{flex:1;display:flex;gap:3px;align-items:flex-end;height:100%}
 .exp-wd s{flex:1;text-decoration:none;border-radius:3px 3px 0 0;position:relative}
 .exp-wd s em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:.68rem;font-weight:800}
 .exp-wl{display:flex;gap:clamp(4px,2vw,16px);font-size:.72rem;color:var(--sub);padding-top:4px}.exp-wl span{flex:1;text-align:center}
-.exp-mline{position:absolute;left:0;right:0;border-top:2px dashed var(--erro)}
-.exp-mline span{position:absolute;right:0;bottom:2px;font-size:.7rem;font-weight:800;color:var(--erro);background:#fff;padding:0 4px}
+.exp-mline{position:absolute;left:0;right:0;border-top:1px dashed #9ca3af}
+.exp-mline span{position:absolute;right:0;bottom:2px;font-size:.68rem;font-weight:700;color:#6b7280;background:#fff;padding:0 4px}
+.exp-mline.m100{border-top:2px dashed var(--texto, #1f2937)}
+.exp-mline.m100 span{color:var(--texto, #1f2937)}
 .exp-form td{vertical-align:middle}.exp-form .inp{margin:0}
 .exp-form tbody tr,.exp-duas tbody tr{cursor:default}
 @media (max-width:640px){
