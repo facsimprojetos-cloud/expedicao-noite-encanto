@@ -66,6 +66,7 @@ export async function render(el, _preset, ativa) {
               ${editar ? `<button class="btn peq" data-dp="${p.id}">remover</button>` : ''}</div>`).join('')}
             ${pausaAberta === H.id ? `<form class="exp-pform" data-ph="${H.id}">
                 <select class="inp" name="motivo" aria-label="Motivo">${MOTIVOS.map(m => `<option>${h(m)}</option>`).join('')}</select>
+                <input class="inp" name="outro" maxlength="100" placeholder="Descreva o motivo *" aria-label="Descreva o motivo" hidden style="min-width:220px">
                 <input class="inp num" name="min" inputmode="numeric" value="10" aria-label="Minutos" style="max-width:80px"> min
                 <button class="btn pri">Registrar</button><button type="button" class="btn" data-cp>Cancelar</button></form>` : ''}
             <div class="exp-bfoot">
@@ -237,13 +238,25 @@ export async function render(el, _preset, ativa) {
     e.preventDefault();
     const f = e.target, hid = +f.dataset.ph, min = parseInt(f.min.value, 10);
     if (!(min > 0)) return toast('Informe os minutos da pausa.', 'erro');
+    // "Outro": a descrição é obrigatória e fica gravada junto ("Outro: ...")
+    let motivo = f.motivo.value;
+    if (motivo === 'Outro') {
+      const txt = f.outro.value.trim();
+      if (!txt) { toast('Descreva o motivo da pausa.', 'erro'); return f.outro.focus(); }
+      motivo = 'Outro: ' + txt;
+    }
     f.querySelector('.pri').disabled = true;
     try {
-      await rpc(db, 'noite_encanto_exp_pausa_salvar', { p_data: dataSel, p_operador: opSel, p_horario: hid, p_motivo: f.motivo.value, p_minutos: min });
+      await rpc(db, 'noite_encanto_exp_pausa_salvar', { p_data: dataSel, p_operador: opSel, p_horario: hid, p_motivo: motivo, p_minutos: min });
       pausaAberta = null; toast('Pausa registrada.', 'ok'); await carregar();
     } catch (err) { toast(msgErro(err), 'erro'); f.querySelector('.pri').disabled = false; }
   });
   res.addEventListener('change', (e) => {
+    if (e.target.name === 'motivo' && e.target.closest('.exp-pform')) {
+      const o = e.target.closest('.exp-pform').querySelector('[name=outro]');
+      o.hidden = e.target.value !== 'Outro'; if (!o.hidden) o.focus();
+      return;
+    }
     const d = e.target.dataset;
     if (d.qi) salvar(+d.qi, { quantidade: Math.max(0, parseInt(e.target.value, 10) || 0) });
     else if (d.ri) { const v = parseInt(e.target.value, 10); salvar(+d.ri, { tempo_real_min: v >= 0 ? v : null }); }
