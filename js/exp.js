@@ -5,8 +5,7 @@
 //   % produtivo = produzido ÷ disponível
 import { h } from './util.js';
 
-export const MOTIVOS = ['Falta de material', 'Equipamento com defeito', 'Aguardando lote/mercadoria', 'Apoio a outro setor',
-  'Pausa pessoal / banheiro', 'Reunião / orientação', 'Outro'];
+export const MOTIVOS = ['Falta de material', 'Equipamento com defeito', 'Aguardando lote/mercadoria', 'Apoio a outro setor', 'Reunião / orientação', 'Outro'];
 
 export const hojeSP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
